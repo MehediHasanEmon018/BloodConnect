@@ -38,8 +38,6 @@ $showPhone  = isset($_POST['showPhone']) ? 1 : 0;
 $showLoc    = isset($_POST['showLocation']) ? 1 : 0;
 $availableToDonate = isset($_POST['availableToDonate']) ? 1 : 0;
 
-$profileImage = $_POST['profileImage'] ?? null;
-$coverImage   = $_POST['coverImage'] ?? null;
 
 if (!$name || !$email || !$phone) {
     exit(json_encode(["success" => false, "message" => "Name, email and phone are required."]));
@@ -47,6 +45,19 @@ if (!$name || !$email || !$phone) {
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     exit(json_encode(["success" => false, "message" => "Invalid email address."]));
 }
+
+// Images (file upload or base64 data URL): resized, saved under uploads/, only the path is stored.
+// Any other value (e.g. the current photo URL sent back unchanged) means "no new image".
+[$okP, $profileImage] = bc_image_from_request('profileImage', 'avatars');
+if (!$okP) exit(json_encode(["success" => false, "message" => "Profile photo: " . $profileImage]));
+[$okC, $coverImage] = bc_image_from_request('coverImage', 'covers');
+if (!$okC) exit(json_encode(["success" => false, "message" => "Cover image: " . $coverImage]));
+
+$old = $conn->prepare("SELECT photo, cover_image FROM users WHERE id = ?");
+$old->bind_param("i", $userId);
+$old->execute();
+$oldImages = $old->get_result()->fetch_assoc();
+$old->close();
 
 // prevent switching to an email already used by someone else
 $stmt = $conn->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
@@ -84,6 +95,9 @@ if (!$stmt->execute()) {
     http_response_code(500);
     exit(json_encode(["success" => false, "message" => "Update failed: " . $conn->error]));
 }
+// remove the files the new uploads replaced
+if ($profileImage) bc_delete_upload($oldImages['photo'] ?? null);
+if ($coverImage)   bc_delete_upload($oldImages['cover_image'] ?? null);
 
 // Keep the donors list in sync with the "Available to Donate" toggle.
 // We tag the auto-created listing with a fixed marker description so this

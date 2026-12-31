@@ -3,6 +3,12 @@ require_once __DIR__ . '/../includes/auth.php';
 header('Content-Type: application/json');
 if (!isLoggedIn()) { http_response_code(401); exit(json_encode(["success" => false, "message" => "Please log in."])); }
 
+// Rate limit: 5 new requests per hour per account, 20 per hour per IP.
+bc_rate_limit_or_die($conn, [
+    [bc_rate_key('req-user', (string)$_SESSION['user_id']), 5, 3600],
+    [bc_rate_key('req-ip', bc_client_ip()),                20, 3600],
+], 'blood requests');
+
 $patientName = trim($_POST['patientName'] ?? '');
 $bloodGroup  = trim($_POST['bloodGroup'] ?? '');
 $units       = (int)($_POST['units'] ?? 0);

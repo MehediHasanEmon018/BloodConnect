@@ -7,6 +7,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit(json_encode(["success" => false, "message" => "Method not allowed"]));
 }
 
+// Rate limit: 10 sign-up attempts per hour and 5 new accounts per day from one IP.
+$ip = bc_client_ip();
+bc_rate_limit_or_die($conn, [[bc_rate_key('register-ip', $ip), 10, 3600]], 'registration attempts');
+bc_rate_check_or_die($conn, [[bc_rate_key('register-ok', $ip), 5]], 'new accounts from this network today');
+
 $name        = trim($_POST['name'] ?? '');
 $email       = trim(strtolower($_POST['email'] ?? ''));
 $phone       = trim($_POST['phone'] ?? '');
@@ -47,6 +52,7 @@ $stmt = $conn->prepare("INSERT INTO users (name, email, phone, password_hash, bl
 $stmt->bind_param("ssssssssss", $name, $email, $phone, $hash, $bloodGroup, $gender, $dob, $division, $district, $lastDonationVal);
 
 if ($stmt->execute()) {
+    bc_rate_hit($conn, bc_rate_key('register-ok', $ip), 5, 86400);
     $_SESSION['user_id'] = $stmt->insert_id;
     echo json_encode(["success" => true, "message" => "Account created successfully."]);
 } else {

@@ -41,6 +41,6 @@ echo json_encode([
         "phone"      => (!isset($user['show_phone']) || $user['show_phone']) ? $user['phone'] : null,
         "bloodGroup" => $user['blood_group'],
         "location"   => (!isset($user['show_location']) || $user['show_location']) ? $location : null,
-        "photo"      => $user['photo'] ?: 'images/user.png'
+        "photo"      => bc_media_url($user['photo'], 'images/user.png')
     ]
 ]);

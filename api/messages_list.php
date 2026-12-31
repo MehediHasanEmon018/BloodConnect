@@ -20,6 +20,7 @@ if (($_GET['mode'] ?? '') === 'contacts') {
     $stmt->bind_param("iiii", $myId, $myId, $myId, $myId);
     $stmt->execute();
     $contacts = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    bc_media_rows($contacts, ['photo' => 'images/user.png']);
     exit(json_encode(["success" => true, "contacts" => $contacts]));
 }
 
@@ -34,6 +35,7 @@ $stmt = $conn->prepare("SELECT id, sender_id AS senderId, receiver_id AS receive
 $stmt->bind_param("iiii", $myId, $otherId, $otherId, $myId);
 $stmt->execute();
 $messages = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+bc_media_rows($messages, ['image' => '']);
 
 // mark incoming messages as read
 $conn->query("UPDATE messages SET is_read = 1 WHERE sender_id = $otherId AND receiver_id = $myId");

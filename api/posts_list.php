@@ -37,4 +37,5 @@ while ($row = $result->fetch_assoc()) {
     $row['comment_count'] = (int)$row['comment_count'];
     $posts[] = $row;
 }
+bc_media_rows($posts, ['image' => '', 'userPhoto' => 'images/user.png']);
 echo json_encode(["success" => true, "posts" => $posts]);

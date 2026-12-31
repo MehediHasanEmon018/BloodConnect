@@ -11,6 +11,7 @@ if (isset($_GET['id'])) {
     $stmt->bind_param("i", $targetId);
     $stmt->execute();
     $user = $stmt->get_result()->fetch_assoc();
+    if ($user) $user['photo'] = bc_media_url($user['photo'], 'images/user.png');
     exit(json_encode(["success" => (bool)$user, "users" => $user ? [$user] : []]));
 }
 
@@ -22,5 +23,6 @@ $like = "%$query%";
 $stmt->bind_param("ssi", $query, $like, $myId);
 $stmt->execute();
 $users = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+bc_media_rows($users, ['photo' => 'images/user.png']);
 
 echo json_encode(["success" => true, "users" => $users]);

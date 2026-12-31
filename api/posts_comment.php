@@ -11,6 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $stmt->bind_param("i", $postId);
     $stmt->execute();
     $comments = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    bc_media_rows($comments, ['userPhoto' => 'images/user.png']);
     exit(json_encode(["success" => true, "comments" => $comments]));
 }
 

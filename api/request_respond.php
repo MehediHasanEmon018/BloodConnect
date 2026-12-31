@@ -8,6 +8,9 @@ $donorId = $_SESSION['user_id'];
 
 if (!$requestId) exit(json_encode(["success" => false, "message" => "Missing requestId"]));
 
+// Rate limit: 30 offers per hour per donor.
+bc_rate_limit_or_die($conn, [[bc_rate_key('respond', (string)$donorId), 30, 3600]], 'offers');
+
 $req = $conn->prepare("SELECT requester_id, status FROM blood_requests WHERE id = ?");
 $req->bind_param("i", $requestId);
 $req->execute();

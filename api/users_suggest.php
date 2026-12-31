@@ -11,5 +11,6 @@ $stmt = $conn->prepare("SELECT id, name, photo, blood_group FROM users WHERE id 
 $stmt->bind_param("is", $myId, $me['blood_group']);
 $stmt->execute();
 $donors = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+bc_media_rows($donors, ['photo' => 'images/user.png']);
 
 echo json_encode(["success" => true, "donors" => $donors]);

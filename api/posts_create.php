@@ -11,12 +11,21 @@ $contact      = trim($_POST['contact'] ?? '');
 $urgency      = trim($_POST['urgency'] ?? '');
 $requiredDate = trim($_POST['requiredDate'] ?? '') ?: null;
 $description  = trim($_POST['description'] ?? '');
-$image        = $_POST['image'] ?? null; // base64 data URL from compressImage(), same as before
 $emergency    = !empty($_POST['emergency']) ? 1 : 0;
 
 if (!$postType || !$bloodGroup) {
     exit(json_encode(["success" => false, "message" => "Post type and blood group are required."]));
 }
+
+// A post can also create a blood request -> rate limited like the request endpoint.
+bc_rate_limit_or_die($conn, [
+    [bc_rate_key('posts-user', (string)$_SESSION['user_id']), 10, 3600],
+    [bc_rate_key('posts-ip', bc_client_ip()),                 30, 3600],
+], 'posts');
+
+// Image: resized/compressed and saved under uploads/posts; only the path is stored.
+[$imgOk, $image] = bc_image_from_request('image', 'posts');
+if (!$imgOk) exit(json_encode(["success" => false, "message" => $image]));
 
 $stmt = $conn->prepare("INSERT INTO posts (user_id, post_type, blood_group, hospital, location, contact, urgency, required_date, description, image, emergency) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
 $userId = $_SESSION['user_id'];
