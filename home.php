@@ -1,17 +1,22 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/stats.php';
 requireLogin();
 $me = getCurrentUser($conn);
 
-$totalUsers = $conn->query("SELECT COUNT(*) c FROM users")->fetch_assoc()['c'];
-$totalRequests = $conn->query("SELECT COUNT(*) c FROM blood_requests")->fetch_assoc()['c'];
-$totalDonations = $conn->query("SELECT COUNT(*) c FROM donations WHERE status='Completed'")->fetch_assoc()['c'];
-$hospitalCount = $conn->query("SELECT COUNT(*) c FROM hospitals")->fetch_assoc()['c'];
+// live SQL aggregates (refreshed in the browser from api/stats.php)
+$homeStats = bc_home_stats($conn);
+$inventory = bc_inventory($conn);
+$totalUsers = $homeStats['users'];
+$totalRequests = $homeStats['requests'];
+$totalDonations = $homeStats['donations'];
+$hospitalCount = $homeStats['hospitalCount'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
+    <?php echo bc_csrf_meta(); ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BloodConnect - Home</title>
@@ -807,49 +812,16 @@ $hospitalCount = $conn->query("SELECT COUNT(*) c FROM hospitals")->fetch_assoc()
         <section class="inventory">
 
             <h2>Blood Inventory</h2>
+            <p style="opacity:.75;margin-top:-6px">Live: donors available today (past the minimum donation gap) and open requests per blood group.</p>
 
             <div class="inventory-grid">
-
-                <div class="blood-card">
-                    <h3>A+</h3>
-                    <p>Available: 0 Units</p>
+<?php foreach (['A+','B+','AB+','O+','O-','A-','B-','AB-'] as $g): $inv = $inventory[$g]; ?>
+                <div class="blood-card" data-group="<?php echo h($g); ?>">
+                    <h3><?php echo h($g); ?></h3>
+                    <p class="inv-donors">Ready donors: <?php echo (int)$inv['eligible']; ?></p>
+                    <p class="inv-need" style="font-size:13px;opacity:.8">Needed: <?php echo (int)$inv['units_needed']; ?> unit(s) in <?php echo (int)$inv['open_requests']; ?> request(s)</p>
                 </div>
-
-                <div class="blood-card">
-                    <h3>B+</h3>
-                    <p>Available: 0 Units</p>
-                </div>
-
-                <div class="blood-card">
-                    <h3>AB+</h3>
-                    <p>Available: 0 Units</p>
-                </div>
-
-                <div class="blood-card">
-                    <h3>O+</h3>
-                    <p>Available: 0 Units</p>
-                </div>
-
-                <div class="blood-card">
-                    <h3>O-</h3>
-                    <p>Available: 0 Units</p>
-                </div>
-
-                <div class="blood-card">
-                    <h3>A-</h3>
-                    <p>Available: 0 Units</p>
-                </div>
-
-                <div class="blood-card">
-                    <h3>B-</h3>
-                    <p>Available: 0 Units</p>
-                </div>
-
-                <div class="blood-card">
-                    <h3>AB-</h3>
-                    <p>Available: 0 Units</p>
-                </div>
-
+<?php endforeach; ?>
             </div>
 
         </section>
@@ -885,7 +857,7 @@ $hospitalCount = $conn->query("SELECT COUNT(*) c FROM hospitals")->fetch_assoc()
                 logoutBtn.addEventListener("click", function () {
                     const confirmLogout = confirm("Are you sure you want to logout?");
                     if (confirmLogout) {
-                        fetch("api/logout.php", { credentials: "same-origin" }).then(function () {
+                        fetch("api/logout.php", { method: "POST", credentials: "same-origin" }).then(function () {
                             window.location.href = "index.php";
                         });
                     }
@@ -961,9 +933,11 @@ $hospitalCount = $conn->query("SELECT COUNT(*) c FROM hospitals")->fetch_assoc()
 
             }
 
+            let homeStatsData = JSON.parse(document.getElementById("homeStats").textContent);
+
             function loadStats() {
 
-                const stats = JSON.parse(document.getElementById("homeStats").textContent);
+                const stats = homeStatsData;
 
                 const users = stats.users;
                 const requests = stats.requests;
@@ -981,39 +955,29 @@ $hospitalCount = $conn->query("SELECT COUNT(*) c FROM hospitals")->fetch_assoc()
 
             loadStats();
 
+            // Live numbers from SQL aggregates (api/stats.php -> includes/stats.php).
             function loadInventory() {
 
-                fetch("api/posts_list.php?postType=" + encodeURIComponent("Blood Available"), { credentials: "same-origin" })
+                fetch("api/stats.php?include=home,inventory", { credentials: "same-origin", cache: "no-store" })
                     .then(function (res) { return res.json(); })
                     .then(function (data) {
 
-                        const availablePosts = data.success ? data.posts : [];
+                        if (!data.success) return;
 
-                        const groups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
-                        const counts = {};
+                        const changed = JSON.stringify(data.home) !== JSON.stringify(homeStatsData);
+                        homeStatsData = data.home;
+                        if (changed) loadStats();
 
-                        groups.forEach(g => counts[g] = 0);
-
-                        availablePosts.forEach(function (p) {
-                            if (counts[p.blood_group] !== undefined) {
-                                counts[p.blood_group]++;
-                            }
+                        document.querySelectorAll(".blood-card").forEach(function (card) {
+                            const inv = data.inventory[card.dataset.group];
+                            if (!inv) return;
+                            card.querySelector(".inv-donors").textContent = "Ready donors: " + inv.eligible;
+                            card.querySelector(".inv-need").textContent =
+                                "Needed: " + inv.units_needed + " unit(s) in " + inv.open_requests + " request(s)";
                         });
 
-                        const bloodCards = document.querySelectorAll(".blood-card");
-
-                        bloodCards.forEach(function (card) {
-
-                            const group = card.querySelector("h3").textContent.trim();
-                            const countEl = card.querySelector("p");
-
-                            if (countEl) {
-                                countEl.textContent = "Available: " + (counts[group] || 0) + " Units";
-                            }
-
-                        });
-
-                    });
+                    })
+                    .catch(function () { /* keep the server-rendered numbers */ });
 
             }
 
@@ -1027,10 +991,8 @@ $hospitalCount = $conn->query("SELECT COUNT(*) c FROM hospitals")->fetch_assoc()
                 });
             });
 
-            window.addEventListener("focus", function () {
-                loadStats();
-                loadInventory();
-            });
+            window.addEventListener("focus", loadInventory);
+            setInterval(function () { if (!document.hidden) loadInventory(); }, 60000);
 
         });
     </script>
