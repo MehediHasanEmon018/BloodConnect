@@ -60,4 +60,13 @@ final class StatsTest extends BcTestCase
         $this->assertSame(2, $home['requests']);
         $this->assertSame(1, $home['donations']);
     }
+
+    public function testEmergencySummaryIsLive(): void
+    {
+        $u = $this->makeUser();
+        self::$conn->query("INSERT INTO posts (user_id, post_type, blood_group, location, contact, emergency)
+                            VALUES ($u, 'Blood Request', 'A+', 'Sylhet', '0170', 1), ($u, 'Blood Request', 'A+', 'Sylhet', '0170', 0)");
+        $this->makeRequest($u, ['status' => 'Completed']);
+        $this->assertSame(['active' => 1, 'donors' => 1, 'posts' => 2, 'completed' => 1], bc_emergency_stats(self::$conn));
+    }
 }
