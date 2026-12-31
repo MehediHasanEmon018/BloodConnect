@@ -568,62 +568,7 @@ footer p{
                 </thead>
 
                 <tbody id="requestTable">
-
-                    <tr>
-                        <td><span class="type-request">Blood Request</span></td>
-                        <td>Ahmed Rahman</td>
-                        <td>O+</td>
-                        <td>2</td>
-                        <td>City Hospital</td>
-                        <td>Dhaka</td>
-                        <td>Emergency</td>
-                        <td><span class="pending">Pending</span></td>
-                    </tr>
-
-                    <tr>
-                        <td><span class="type-request">Blood Request</span></td>
-                        <td>Fatema Khan</td>
-                        <td>A+</td>
-                        <td>1</td>
-                        <td>Central Medical</td>
-                        <td>Chattogram</td>
-                        <td>Urgent</td>
-                        <td><span class="matched">Matched</span></td>
-                    </tr>
-
-                    <tr>
-                        <td><span class="type-available">Blood Available</span></td>
-                        <td>Rakib Hasan</td>
-                        <td>B-</td>
-                        <td>3</td>
-                        <td>Green Hospital</td>
-                        <td>Sylhet</td>
-                        <td>Normal</td>
-                        <td><span class="completed">Completed</span></td>
-                    </tr>
-
-                    <tr>
-                        <td><span class="type-request">Blood Request</span></td>
-                        <td>Nusrat Jahan</td>
-                        <td>AB+</td>
-                        <td>2</td>
-                        <td>Red Crescent</td>
-                        <td>Khulna</td>
-                        <td>Urgent</td>
-                        <td><span class="pending">Pending</span></td>
-                    </tr>
-
-                    <tr>
-                        <td><span class="type-available">Blood Available</span></td>
-                        <td>Tanvir Islam</td>
-                        <td>O-</td>
-                        <td>4</td>
-                        <td>Popular Hospital</td>
-                        <td>Rajshahi</td>
-                        <td>Emergency</td>
-                        <td><span class="matched">Matched</span></td>
-                    </tr>
-
+                    <!-- rows are loaded from api/requests_list.php -->
                 </tbody>
 
             </table>

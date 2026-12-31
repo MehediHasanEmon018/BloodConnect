@@ -2,7 +2,8 @@
 require_once __DIR__ . '/includes/auth.php';
 requireLogin();
 $me = getCurrentUser($conn);
-$totalUsers = $conn->query("SELECT COUNT(*) c FROM users")->fetch_assoc()['c'];
+require_once __DIR__ . '/includes/stats.php';
+$emergencyStats = bc_emergency_stats($conn);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -870,7 +871,7 @@ $totalUsers = $conn->query("SELECT COUNT(*) c FROM users")->fetch_assoc()['c'];
 <script type="application/json" id="pageData">
 <?php echo json_encode([
     "currentUser" => ["id" => $me['id'], "name" => $me['name'], "photo" => $me['photo']],
-    "totalUsers" => (int)$totalUsers
+    "stats" => $emergencyStats
 ]); ?>
 </script>
 
@@ -890,7 +891,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const pageData = JSON.parse(document.getElementById("pageData").textContent);
     const currentUser = pageData.currentUser;
-    const totalUsers = pageData.totalUsers;
+    const stats = pageData.stats;
 
     function escapeHtml(str) {
         const div = document.createElement("div");
@@ -1189,13 +1190,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function renderSummary() {
 
-        const emergencyCount = allPosts.filter(p => p.emergency === true).length;
-        const completedCount = allRequests.filter(r => r.status === "Completed").length;
-
-        animateCounter(document.getElementById("statActive"), emergencyCount);
-        animateCounter(document.getElementById("statDonors"), totalUsers);
-        animateCounter(document.getElementById("statActivity"), allPosts.length);
-        animateCounter(document.getElementById("statCompleted"), completedCount);
+        // live SQL aggregates from includes/stats.php
+        animateCounter(document.getElementById("statActive"), stats.active);
+        animateCounter(document.getElementById("statDonors"), stats.donors);
+        animateCounter(document.getElementById("statActivity"), stats.posts);
+        animateCounter(document.getElementById("statCompleted"), stats.completed);
 
     }
 

@@ -2292,9 +2292,9 @@ $me = getCurrentUser($conn);
                         <td>${escapeHtml(d.blood_group)}</td>
                         <td>${escapeHtml(d.status)}</td>
                         <td>
-                            <button class="deleteDonationBtn" data-id="${escapeHtml(d.id)}">
+                            ${Number(d.can_delete) ? `<button class="deleteDonationBtn" data-id="${escapeHtml(d.id)}">
                                 <i class="fa-solid fa-trash"></i>
-                            </button>
+                            </button>` : "Verified"}
                         </td>
                     `;
 
