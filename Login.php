@@ -5,6 +5,7 @@ if (isLoggedIn()) { header("Location: profile.php"); exit; }
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php echo bc_csrf_meta(); ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BloodConnect - Login</title>
@@ -13,7 +14,7 @@ if (isLoggedIn()) { header("Location: profile.php"); exit; }
         *{
             margin:0;
             padding:0;
-            box-sizing:border-box;
+            box-si zing:border-box;
             font-family:Arial, Helvetica, sans-serif;
         }
 

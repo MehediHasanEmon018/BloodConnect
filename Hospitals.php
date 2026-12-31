@@ -1,8 +1,15 @@
-<?php require_once __DIR__ . '/includes/auth.php'; requireLogin(); ?>
+<?php
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/stats.php';
+requireLogin();
+$net = bc_network_stats($conn);
+$hospitalCards = bc_hospital_cards($conn);   // from the hospitals table (managed in admin/hospitals.php)
+?>
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
+    <?php echo bc_csrf_meta(); ?>
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -740,12 +747,12 @@ footer{
         <div class="hero-stats">
 
             <div>
-                <h2 id="statHospitals">4</h2>
+                <h2 id="statHospitals"><?php echo (int)$net['hospitals']; ?></h2>
                 <p>Partner Hospitals</p>
             </div>
 
             <div>
-                <h2 id="statRequests">0</h2>
+                <h2 id="statRequests"><?php echo (int)$net['active_requests']; ?></h2>
                 <p>Active Requests</p>
             </div>
 
@@ -840,38 +847,38 @@ footer{
 
     <div class="section-heading">
         <span>BLOOD NETWORK</span>
-        <h2>Partner Blood Banks</h2>
-        <p>Blood banks connected with BloodConnect for faster emergency response.</p>
+        <h2>Live Blood Network</h2>
+        <p>Real numbers from the BloodConnect community, refreshed every time you open this page.</p>
     </div>
 
     <div class="blood-bank-grid">
 
         <div class="bank-card">
             <i class="fa-solid fa-droplet"></i>
-            <h3>Quantum Blood Bank</h3>
-            <h2>420+</h2>
-            <p>Available Blood Units</p>
+            <h3>Available Donors</h3>
+            <h2 id="statAvailable"><?php echo (int)$net['available_donors']; ?></h2>
+            <p>Ready to donate right now</p>
         </div>
 
         <div class="bank-card">
             <i class="fa-solid fa-heart-circle-plus"></i>
-            <h3>Red Crescent</h3>
-            <h2>350+</h2>
-            <p>Available Blood Units</p>
+            <h3>Registered Donors</h3>
+            <h2 id="statRegistered"><?php echo (int)$net['registered_donors']; ?></h2>
+            <p>Community members</p>
         </div>
 
         <div class="bank-card">
             <i class="fa-solid fa-kit-medical"></i>
-            <h3>National Blood Centre</h3>
-            <h2>510+</h2>
-            <p>Available Blood Units</p>
+            <h3>Successful Donations</h3>
+            <h2 id="statDonations"><?php echo (int)$net['successful_donations']; ?></h2>
+            <p>Verified by requesters</p>
         </div>
 
         <div class="bank-card">
             <i class="fa-solid fa-hand-holding-medical"></i>
-            <h3>Central Blood Bank</h3>
-            <h2>275+</h2>
-            <p>Available Blood Units</p>
+            <h3>Requests Fulfilled</h3>
+            <h2 id="statCompleted"><?php echo (int)$net['completed_requests']; ?></h2>
+            <p>Completed blood requests</p>
         </div>
 
     </div>
@@ -942,83 +949,13 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    const hospitals = [
-        {
-            name: "Sylhet MAG Osmani Medical College Hospital",
-            location: "Kajolshah, Sylhet",
-            type: "Government",
-            status: "emergency",
-            statusLabel: "Emergency",
-            rating: "4.6",
-            desc: "The largest government hospital in Sylhet with a dedicated emergency blood bank and trauma center.",
-            bloodGroups: ["A+", "B+", "O+", "AB+"],
-            phone: "tel:+880821-713736",
-            photo: "samples/somc.jpg",
-            lat: 24.9004,
-            lng: 91.8687
-        },
-        {
-            name: "Mount Adora Hospital",
-            location: "Amberkhana, Sylhet",
-            type: "Private",
-            status: "open",
-            statusLabel: "Open 24/7",
-            rating: "4.7",
-            desc: "Leading private hospital in Sylhet offering advanced diagnostics, surgery, and blood transfusion services.",
-            bloodGroups: ["O+", "O-", "A+", "B-"],
-            phone: "tel:+880821-711750",
-            photo: "samples/adora.png",
-
-            lat: 24.8996,
-            lng: 91.8710
-        },
-        {
-            name: "North East Medical College Hospital",
-            location: "Toltikor, Sylhet",
-            type: "Private",
-            status: "open",
-            statusLabel: "Available",
-            rating: "4.5",
-            desc: "Teaching hospital with a growing blood donation program and 24-hour emergency services.",
-            bloodGroups: ["A+", "AB-", "O+", "B+"],
-            phone: "tel:+880821-761020",
-            photo: "samples/nemc.webp",
-
-            lat: 24.8811,
-            lng: 91.8493
-        },
-        {
-            name: "Ibn Sina Hospital, Sylhet",
-            location: "Subid Bazar, Sylhet",
-            type: "Private",
-            status: "open",
-            statusLabel: "Open",
-            rating: "4.6",
-            desc: "Modern private hospital with ICU, surgical care, and an on-site blood bank for patients and donors.",
-            bloodGroups: ["A-", "AB+", "O+", "B+"],
-            phone: "tel:+880821-2871644",
-                        photo: "samples/ibn.jpg",
-
-            lat: 24.8935,
-            lng: 91.8630
-        },
-       {
-            name: "Combined Military Hospital (CMH) Sylhet",
-            location: "Sylhet Cantonment, Sylhet",
-            type: "Government",
-            status: "open",
-            statusLabel: "Open 24/7",
-            rating: "4.8",
-            desc: "Military hospital serving both armed forces personnel and civilians, with a well-equipped blood bank and trauma unit.",
-            bloodGroups: ["A+", "B+", "O+", "O-"],
-            phone: "tel:+880821-716317",
-            photo: "samples/cmh.jfif",
-            lat: 24.9382901,
-            lng: 91.9790164
-        }
-    ];
+    // Partner hospitals come from the database (admin panel), with live per-hospital numbers.
+    const hospitals = <?php echo json_encode($hospitalCards, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 
     const grid = document.getElementById("hospitalGrid");
+    if (hospitals.length === 0) {
+        grid.innerHTML = `<div class="empty-state">No partner hospitals yet. An admin can add them in the admin panel.</div>`;
+    }
 
     hospitals.forEach(function (h, index) {
 
@@ -1028,18 +965,23 @@ document.addEventListener("DOMContentLoaded", function () {
 
         card.innerHTML = `
             <div class="hospital-image">
-                <img src="${h.photo}" alt="${h.name}" onerror="this.src='images/user.png'">
-                <span class="status-tag ${h.status}">${h.statusLabel}</span>
+                <img src="${escapeHtml(h.photo)}" alt="${escapeHtml(h.name)}" onerror="this.src='images/user.png'">
+                <span class="status-tag ${escapeHtml(h.status)}">${escapeHtml(h.statusLabel)}</span>
             </div>
             <div class="hospital-content">
                 <div class="title-row">
-                    <h3>${h.name}</h3>
-                    <span class="rating"><i class="fa-solid fa-star"></i> ${h.rating}</span>
+                    <h3>${escapeHtml(h.name)}</h3>
+                    <span class="rating"><i class="fa-solid fa-star"></i> ${escapeHtml(h.rating)}</span>
                 </div>
-                <p class="location"><i class="fa-solid fa-location-dot"></i> ${h.location}</p>
-                <p class="description">${h.desc}</p>
+                <p class="location"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(h.location)}</p>
+                <p class="description">${escapeHtml(h.desc)}</p>
+                <p class="location hospital-live" style="margin-top:6px">
+                    <i class="fa-solid fa-chart-simple"></i>
+                    <span class="live-req">${h.activeRequests}</span> active request(s) &middot;
+                    <span class="live-don">${h.donations}</span> verified donation(s)
+                </p>
                 <div class="blood-list">
-                    ${h.bloodGroups.map(g => `<span>${g}</span>`).join("")}
+                    ${h.bloodGroups.map(g => `<span>${escapeHtml(g)}</span>`).join("")}
                 </div>
                 <div class="hospital-buttons">
                     <button class="callBtn"><i class="fa-solid fa-phone"></i> Call</button>
@@ -1050,17 +992,21 @@ document.addEventListener("DOMContentLoaded", function () {
 
         grid.appendChild(card);
 
+        card.dataset.id = h.id;
+
         card.querySelector(".callBtn").addEventListener("click", function () {
-            window.location.href = h.phone;
+            const tel = String(h.phone || "");
+            if (/^tel:[+\d\s()-]+$/i.test(tel)) window.location.href = tel;
+            else if (/^[+\d\s()-]+$/.test(tel)) window.location.href = "tel:" + tel;
+            else alert("No phone number listed for this hospital.");
         });
 
         card.querySelector(".mapBtn").addEventListener("click", function () {
-            window.open("https://www.google.com/maps/dir/?api=1&destination=" + h.lat + "," + h.lng, "_blank");
+            const dest = (h.lat !== null && h.lng !== null) ? (h.lat + "," + h.lng) : (h.name + " " + h.location);
+            window.open("https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(dest), "_blank", "noopener");
         });
 
     });
-
-    document.getElementById("statHospitals").textContent = hospitals.length;
 
     let map;
     const hospitalMarkers = [];
@@ -1086,6 +1032,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         hospitals.forEach(function (h) {
 
+            if (h.lat === null || h.lng === null) return;
+
             const hospitalIcon = L.divIcon({
                 className: "",
                 html: '<div style="background:#d62828;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(214,40,40,.4);"><i class="fa-solid fa-hospital" style="transform:rotate(45deg);color:#fff;font-size:13px;"></i></div>',
@@ -1096,9 +1044,10 @@ document.addEventListener("DOMContentLoaded", function () {
             const marker = L.marker([h.lat, h.lng], { icon: hospitalIcon }).addTo(map);
 
             marker.bindPopup(
-                "<strong>" + h.name + "</strong><br>" +
-                h.location + "<br>" +
-                "Blood: " + h.bloodGroups.join(", ")
+                "<strong>" + escapeHtml(h.name) + "</strong><br>" +
+                escapeHtml(h.location) + "<br>" +
+                "Blood: " + escapeHtml(h.bloodGroups.join(", ")) + "<br>" +
+                h.activeRequests + " active request(s)"
             );
 
             marker.hospitalName = h.name;
@@ -1134,10 +1083,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     if (!elLat || !elLng) return;
 
-                    const name = (el.tags && el.tags.name) || "Unnamed Hospital";
+                    const name = escapeHtml((el.tags && el.tags.name) || "Unnamed Hospital");
 
                     const isFeatured = hospitals.some(function (h) {
-                        return Math.abs(h.lat - elLat) < 0.003 && Math.abs(h.lng - elLng) < 0.003;
+                        return h.lat !== null && Math.abs(h.lat - elLat) < 0.003 && Math.abs(h.lng - elLng) < 0.003;
                     });
 
                     if (isFeatured) return;
@@ -1242,8 +1191,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 list.innerHTML = "";
 
-                document.getElementById("statRequests").textContent = matched.length;
-
                 if (matched.length === 0) {
                     list.innerHTML = `<div class="empty-state">No active hospital blood requests right now. Create one from Create Post.</div>`;
                     return;
@@ -1272,7 +1219,32 @@ document.addEventListener("DOMContentLoaded", function () {
 
     renderHospitalRequests();
 
-    window.addEventListener("focus", renderHospitalRequests);
+    // live counters: SQL aggregates from api/stats.php
+    function refreshLiveNumbers() {
+        fetch("api/stats.php?include=network,hospitals", { credentials: "same-origin", cache: "no-store" })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (!data.success) return;
+                const n = data.network;
+                const set = function (id, v) { const el = document.getElementById(id); if (el) el.textContent = v; };
+                set("statHospitals", n.hospitals);
+                set("statRequests", n.active_requests);
+                set("statAvailable", n.available_donors);
+                set("statRegistered", n.registered_donors);
+                set("statDonations", n.successful_donations);
+                set("statCompleted", n.completed_requests);
+                (data.hospitals || []).forEach(function (h) {
+                    const card = document.querySelector('.hospital-card[data-id="' + h.id + '"]');
+                    if (!card) return;
+                    card.querySelector(".live-req").textContent = h.activeRequests;
+                    card.querySelector(".live-don").textContent = h.donations;
+                });
+            })
+            .catch(function () {});
+    }
+
+    window.addEventListener("focus", function () { renderHospitalRequests(); refreshLiveNumbers(); });
+    setInterval(function () { if (!document.hidden) refreshLiveNumbers(); }, 60000);
 
 });
 </script>

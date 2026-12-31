@@ -7,6 +7,7 @@ $me = getCurrentUser($conn);
 <html lang="en">
 
 <head>
+    <?php echo bc_csrf_meta(); ?>
 
     <meta charset="UTF-8">
 
@@ -306,12 +307,10 @@ $me = getCurrentUser($conn);
             object-fit: cover;
             box-shadow: 0 4px 15px rgba(0, 0, 0, .15);
         }
-
-        .profile-middle {
+.profile-middle {
             flex: 1;
             margin-left: 30px;
         }
-
         .profile-middle h2 {
             font-size: 30px;
             color: #d62828;
@@ -420,8 +419,10 @@ $me = getCurrentUser($conn);
         }
 
         .about-grid p {
-            color: #666;
-        }
+    color: #666;
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
 
         .stats-section {
             display: grid;
@@ -666,6 +667,150 @@ $me = getCurrentUser($conn);
             color: #d62828;
         }
 
+        .post-footer button.liked {
+            color: #d62828;
+        }
+
+        .post-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .badge-available {
+            background: #e6f7ec;
+            color: #27ae60;
+        }
+
+        .badge-request {
+            background: #fdeaea;
+            color: #d62828;
+        }
+
+        .badge-update {
+            background: #eef2ff;
+            color: #4f5bd5;
+        }
+
+        .badge-emergency {
+            background: #d62828;
+            color: #fff;
+        }
+
+        .badge-bloodgroup {
+            background: #2c2c2c;
+            color: #fff;
+        }
+
+        .post-details {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 18px;
+            background: #f2f2f2;
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+        }
+
+        .post-detail-item {
+            font-size: 13.5px;
+            color: #444;
+        }
+
+        .post-detail-item i {
+            color: #d62828;
+            margin-right: 5px;
+            width: 14px;
+            text-align: center;
+        }
+
+        .post-comments {
+            display: none;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #ddd;
+        }
+
+        .post-comments.open {
+            display: block;
+        }
+
+        .comment-list {
+            max-height: 220px;
+            overflow-y: auto;
+            margin-bottom: 12px;
+        }
+
+        .comment-item {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .comment-item img {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .comment-item-body {
+            background: #f2f2f2;
+            border-radius: 10px;
+            padding: 6px 12px;
+            flex: 1;
+        }
+
+        .comment-item-body h5 {
+            font-size: 13px;
+            margin-bottom: 2px;
+        }
+
+        .comment-item-body p {
+            font-size: 13.5px;
+            margin: 0;
+            line-height: 1.5;
+        }
+
+        .comment-empty {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 12px;
+        }
+
+        .comment-input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .comment-input-row input {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 20px;
+            border: 1px solid #ddd;
+            font-size: 13.5px;
+        }
+
+        .comment-input-row button {
+            background: #d62828;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13.5px;
+        }
+
         .suggested-donors {
             background: #fff;
             padding: 30px;
@@ -887,6 +1032,11 @@ $me = getCurrentUser($conn);
             color: #d62828;
             margin-bottom: 25px;
         }
+
+        .modal-content p {
+    word-break: break-word;
+    overflow-wrap: break-word;
+} 
 
         .modal-content form {
             display: flex;
@@ -1346,7 +1496,7 @@ $me = getCurrentUser($conn);
 
                         <p>
 
-                            July 2026
+                            august 2026
 
                         </p>
 
@@ -1363,20 +1513,7 @@ $me = getCurrentUser($conn);
                     <p>Posts</p>
                 </div>
 
-                <div class="stat-card">
-                    <h2 id="donationCount">0</h2>
-                    <p>Donations</p>
-                </div>
-
-                <div class="stat-card">
-                    <h2 id="friendCount">0</h2>
-                    <p>Friends</p>
-                </div>
-
-                <div class="stat-card">
-                    <h2 id="livesSavedCount">0</h2>
-                    <p>Lives Saved</p>
-                </div>
+               
 
             </section>
 
@@ -1578,7 +1715,7 @@ $me = getCurrentUser($conn);
             if (logoutBtn) {
                 logoutBtn.addEventListener("click", function () {
                     if (confirm("Are you sure you want to logout?")) {
-                        fetch("api/logout.php", { credentials: "same-origin" }).then(function () {
+                        fetch("api/logout.php", { method: "POST", credentials: "same-origin" }).then(function () {
                             window.location.replace("index.php");
                         });
                     }
@@ -1765,6 +1902,7 @@ $me = getCurrentUser($conn);
 
                     const card = document.createElement("div");
                     card.className = "post-card";
+                    card.dataset.id = post.id;
 
                     let imageHTML = "";
 
@@ -1776,9 +1914,57 @@ $me = getCurrentUser($conn);
                     const displayDate = post.created_at || "";
                     const displayName = post.userName || savedUser.name || "Anonymous";
                     const displayPhoto = post.userPhoto || savedUser.photo || "images/user.png";
-                    const donateTag = post.post_type === "Blood Available"
-                        ? `<span style="display:inline-block;background:#e6f7ec;color:#27ae60;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:bold;margin-bottom:10px;">Listed as Available Donor</span>`
+
+                    // ---- Badges: post type / emergency / blood group ----
+                    const badges = [];
+
+                    if (post.post_type === "Blood Available") {
+                        badges.push(`<span class="badge badge-available">Listed as Available Donor</span>`);
+                    } else if (post.post_type === "Blood Request") {
+                        badges.push(`<span class="badge badge-request">Blood Request</span>`);
+                    } else if (post.post_type) {
+                        badges.push(`<span class="badge badge-update">${escapeHtml(post.post_type)}</span>`);
+                    }
+
+                    if (post.emergency) {
+                        badges.push(`<span class="badge badge-emergency">Emergency</span>`);
+                    }
+
+                    if (post.blood_group) {
+                        badges.push(`<span class="badge badge-bloodgroup">${escapeHtml(post.blood_group)}</span>`);
+                    }
+
+                    const badgesHTML = badges.length
+                        ? `<div class="post-badges">${badges.join("")}</div>`
                         : "";
+
+                    // ---- Details: hospital / location / contact / urgency / required date ----
+                    const details = [];
+
+                    if (post.hospital) {
+                        details.push(`<span class="post-detail-item"><i class="fa-solid fa-hospital"></i>${escapeHtml(post.hospital)}</span>`);
+                    }
+                    if (post.location) {
+                        details.push(`<span class="post-detail-item"><i class="fa-solid fa-location-dot"></i>${escapeHtml(post.location)}</span>`);
+                    }
+                    if (post.contact) {
+                        details.push(`<span class="post-detail-item"><i class="fa-solid fa-phone"></i>${escapeHtml(post.contact)}</span>`);
+                    }
+                    if (post.urgency) {
+                        details.push(`<span class="post-detail-item"><i class="fa-solid fa-triangle-exclamation"></i>${escapeHtml(post.urgency)}</span>`);
+                    }
+                    if (post.required_date) {
+                        details.push(`<span class="post-detail-item"><i class="fa-solid fa-calendar-days"></i>Needed by ${escapeHtml(post.required_date)}</span>`);
+                    }
+
+                    const detailsHTML = details.length
+                        ? `<div class="post-details">${details.join("")}</div>`
+                        : "";
+
+                    // ---- Like / comment state ----
+                    const likeCount = parseInt(post.likes, 10) || 0;
+                    const commentCount = parseInt(post.comment_count, 10) || 0;
+                    const isLiked = !!post.liked_by_me;
 
                     card.innerHTML = `
 
@@ -1791,21 +1977,22 @@ $me = getCurrentUser($conn);
                 </div>
 
                 <div class="post-content">
-                    ${donateTag}
+                    ${badgesHTML}
+                    ${detailsHTML}
                     <p>${escapeHtml(displayText)}</p>
                     ${imageHTML}
                 </div>
 
                 <div class="post-footer">
 
-                    <button class="likeBtn">
-                        <i class="fa-regular fa-heart"></i>
-                        Like
+                    <button class="likeBtn${isLiked ? " liked" : ""}" data-id="${escapeHtml(post.id)}">
+                        <i class="fa-${isLiked ? "solid" : "regular"} fa-heart"></i>
+                        <span class="likeLabel">Like</span><span class="likeCountLabel">${likeCount ? " (" + likeCount + ")" : ""}</span>
                     </button>
 
-                    <button class="commentBtn">
+                    <button class="commentBtn" data-id="${escapeHtml(post.id)}">
                         <i class="fa-regular fa-comment"></i>
-                        Comment
+                        Comment<span class="commentCountLabel">${commentCount ? " (" + commentCount + ")" : ""}</span>
                     </button>
 
                     <button class="shareBtn">
@@ -1818,6 +2005,14 @@ $me = getCurrentUser($conn);
                         Delete
                     </button>
 
+                </div>
+
+                <div class="post-comments" id="comments-${escapeHtml(post.id)}">
+                    <div class="comment-list">Loading comments...</div>
+                    <div class="comment-input-row">
+                        <input type="text" class="commentInput" placeholder="Write a comment...">
+                        <button class="commentSendBtn" data-id="${escapeHtml(post.id)}">Send</button>
+                    </div>
                 </div>
 
             `;
@@ -1894,29 +2089,126 @@ $me = getCurrentUser($conn);
                 });
             }
 
+            function loadComments(postId, listEl) {
+                listEl.innerHTML = "Loading comments...";
+
+                fetch("api/posts_comment.php?postId=" + encodeURIComponent(postId), { credentials: "same-origin" })
+                    .then(function (res) { return res.json(); })
+                    .then(function (data) {
+
+                        const comments = data.success ? data.comments : [];
+
+                        if (comments.length === 0) {
+                            listEl.innerHTML = `<p class="comment-empty">No comments yet. Be the first to comment.</p>`;
+                            return;
+                        }
+
+                        listEl.innerHTML = comments.map(function (c) {
+                            return `
+                        <div class="comment-item">
+                            <img src="${escapeHtml(c.userPhoto || "images/user.png")}">
+                            <div class="comment-item-body">
+                                <h5>${escapeHtml(c.userName || "Anonymous")}</h5>
+                                <p>${escapeHtml(c.comment)}</p>
+                            </div>
+                        </div>
+                    `;
+                        }).join("");
+                    });
+            }
+
+            function updateCommentCount(card, count) {
+                const label = card.querySelector(".commentCountLabel");
+                if (label) label.textContent = count ? " (" + count + ")" : "";
+            }
+
             timelineContainer.addEventListener("click", function (e) {
 
                 if (e.target.closest(".likeBtn")) {
 
                     const btn = e.target.closest(".likeBtn");
+                    const postId = btn.dataset.id;
 
-                    if (btn.classList.contains("liked")) {
-                        btn.classList.remove("liked");
-                        btn.style.color = "";
-                        btn.innerHTML = `<i class="fa-regular fa-heart"></i> Like`;
-                    } else {
-                        btn.classList.add("liked");
-                        btn.style.color = "#d62828";
-                        btn.innerHTML = `<i class="fa-solid fa-heart"></i> Liked`;
-                    }
+                    const formData = new FormData();
+                    formData.append("postId", postId);
+
+                    fetch("api/posts_like.php", { method: "POST", body: formData, credentials: "same-origin" })
+                        .then(function (res) { return res.json(); })
+                        .then(function (data) {
+
+                            if (!data.success) return;
+
+                            const icon = btn.querySelector("i");
+                            const countLabel = btn.querySelector(".likeCountLabel");
+
+                            if (data.liked) {
+                                btn.classList.add("liked");
+                                icon.className = "fa-solid fa-heart";
+                            } else {
+                                btn.classList.remove("liked");
+                                icon.className = "fa-regular fa-heart";
+                            }
+
+                            if (countLabel) {
+                                countLabel.textContent = data.likes ? " (" + data.likes + ")" : "";
+                            }
+
+                        });
 
                 }
 
                 if (e.target.closest(".commentBtn")) {
-                    const comment = prompt("Write your comment:");
-                    if (comment && comment.trim() !== "") {
-                        alert("Comment Added!\n\n" + comment);
+
+                    const btn = e.target.closest(".commentBtn");
+                    const postId = btn.dataset.id;
+                    const panel = document.getElementById("comments-" + postId);
+
+                    if (!panel) return;
+
+                    const nowOpen = panel.classList.toggle("open");
+
+                    if (nowOpen && !panel.dataset.loaded) {
+                        panel.dataset.loaded = "1";
+                        loadComments(postId, panel.querySelector(".comment-list"));
                     }
+
+                }
+
+                if (e.target.closest(".commentSendBtn")) {
+
+                    const btn = e.target.closest(".commentSendBtn");
+                    const postId = btn.dataset.id;
+                    const panel = document.getElementById("comments-" + postId);
+                    const input = panel.querySelector(".commentInput");
+                    const comment = input.value.trim();
+
+                    if (comment === "") return;
+
+                    const formData = new FormData();
+                    formData.append("postId", postId);
+                    formData.append("comment", comment);
+
+                    fetch("api/posts_comment.php", { method: "POST", body: formData, credentials: "same-origin" })
+                        .then(function (res) { return res.json(); })
+                        .then(function (data) {
+
+                            if (!data.success) {
+                                alert(data.message || "Could not add comment.");
+                                return;
+                            }
+
+                            input.value = "";
+                            loadComments(postId, panel.querySelector(".comment-list"));
+
+                            const card = panel.closest(".post-card");
+                            const post = posts.find(function (p) { return String(p.id) === String(postId); });
+                            if (post) {
+                                post.comment_count = (parseInt(post.comment_count, 10) || 0) + 1;
+                                updateCommentCount(card, post.comment_count);
+                            }
+
+                        });
+
                 }
 
                 if (e.target.closest(".shareBtn")) {

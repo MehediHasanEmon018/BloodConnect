@@ -1,12 +1,15 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/stats.php';
 requireLogin();
 $me = getCurrentUser($conn);
+$reqStats = bc_request_stats($conn);
 ?>
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
+    <?php echo bc_csrf_meta(); ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BloodConnect - Blood Requests</title>
@@ -634,22 +637,22 @@ footer p{
             <div class="cards">
 
                 <div class="card">
-                    <h3>325</h3>
+                    <h3><?php echo (int)$reqStats['total']; ?></h3>
                     <p>Total Requests</p>
                 </div>
 
                 <div class="card">
-                    <h3>140</h3>
+                    <h3><?php echo (int)$reqStats['pending']; ?></h3>
                     <p>Pending</p>
                 </div>
 
                 <div class="card">
-                    <h3>120</h3>
+                    <h3><?php echo (int)$reqStats['matched']; ?></h3>
                     <p>Matched</p>
                 </div>
 
                 <div class="card">
-                    <h3>65</h3>
+                    <h3><?php echo (int)$reqStats['completed']; ?></h3>
                     <p>Completed</p>
                 </div>
 
@@ -922,8 +925,11 @@ footer p{
     function updateStats(requests) {
 
         const total = requests.length;
-        const pending = requests.filter(r => r.status === "Pending").length;
-        const matched = requests.filter(r => r.status === "Matched").length;
+        // same definition as includes/stats.php: matched = open request with at least one donor offer
+        const isOpen = r => r.status !== "Completed";
+        const hasOffer = r => r.status === "Matched" || (r.responseCount || 0) > 0;
+        const matched = requests.filter(r => isOpen(r) && hasOffer(r)).length;
+        const pending = requests.filter(r => isOpen(r) && !hasOffer(r)).length;
         const completed = requests.filter(r => r.status === "Completed").length;
 
         const cardValues = document.querySelectorAll(".card h3");

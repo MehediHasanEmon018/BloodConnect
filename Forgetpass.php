@@ -6,6 +6,7 @@ if (isLoggedIn()) { header("Location: profile.php"); exit; }
 <html lang="en">
 
 <head>
+    <?php echo bc_csrf_meta(); ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forgot Password - BloodConnect</title>

@@ -8,6 +8,7 @@ $totalUsers = $conn->query("SELECT COUNT(*) c FROM users")->fetch_assoc()['c'];
 <html lang="en">
 
 <head>
+    <?php echo bc_csrf_meta(); ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BloodConnect - Emergency Requests</title>
@@ -919,7 +920,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (logoutBtn) {
         logoutBtn.addEventListener("click", function () {
             if (confirm("Are you sure you want to logout?")) {
-                fetch("api/logout.php", { credentials: "same-origin" }).then(function () {
+                fetch("api/logout.php", { method: "POST", credentials: "same-origin" }).then(function () {
                     window.location.href = "index.php";
                 });
             }

@@ -7,6 +7,7 @@ $me = getCurrentUser($conn);
 <html lang="en">
 
 <head>
+    <?php echo bc_csrf_meta(); ?>
 
     <meta charset="UTF-8">
 
@@ -2083,7 +2084,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (logoutBtn) {
         logoutBtn.addEventListener("click", () => {
             if (confirm("Are you sure you want to logout?")) {
-                fetch("api/logout.php", { credentials: "same-origin" }).then(function () {
+                fetch("api/logout.php", { method: "POST", credentials: "same-origin" }).then(function () {
                     window.location.href = "Login.php";
                 });
             }

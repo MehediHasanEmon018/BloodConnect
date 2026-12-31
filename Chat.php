@@ -8,6 +8,7 @@ $me = getCurrentUser($conn);
 <html lang="en">
 
 <head>
+    <?php echo bc_csrf_meta(); ?>
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -811,7 +812,7 @@ $me = getCurrentUser($conn);
             if (logoutBtn) {
                 logoutBtn.addEventListener("click", function () {
                     if (confirm("Are you sure you want to logout?")) {
-                        fetch("api/logout.php", { credentials: "same-origin" }).then(function () {
+                        fetch("api/logout.php", { method: "POST", credentials: "same-origin" }).then(function () {
                             window.location.replace("index.php");
                         });
                     }
@@ -839,6 +840,24 @@ $me = getCurrentUser($conn);
             let contacts = [];
             let currentChat = null; // { id, name, photo }
             let pollTimer = null;
+
+            // --- live-update state ---
+            let lastMsgId = 0;            // newest message id this page has
+            let latestIncoming = null;    // newest message id anyone sent to me (null until first poll)
+            const renderedIds = new Set();
+            let loadSeq = 0;              // guards against out-of-order chat loads
+            let chatLoading = false;
+            let pollBusy = false;
+            let pollAgain = false;
+            let pollStopped = false;
+            let pollFailures = 0;
+            let lastActivity = Date.now();
+
+            // --- real-time (WebSocket) state; see realtime/server.php ---
+            let ws = null;
+            let wsLive = false;
+            let wsRetry = 0;
+            let wsPing = null;
 
             function loadContacts() {
                 return fetch("api/messages_list.php?mode=contacts", { credentials: "same-origin" })
@@ -884,43 +903,160 @@ $me = getCurrentUser($conn);
 
             }
 
+            function appendMessage(msg) {
+
+                const mid = Number(msg.id);
+
+                if (renderedIds.has(mid)) return;
+                renderedIds.add(mid);
+                if (mid > lastMsgId) lastMsgId = mid;
+
+                const div = document.createElement("div");
+                div.className = "message " + (msg.senderId == myId ? "sent" : "received");
+
+                if (msg.image) {
+                    const img = document.createElement("img");
+                    img.src = msg.image;
+                    div.appendChild(img);
+                } else {
+                    div.textContent = msg.message;
+                }
+
+                messagesEl.appendChild(div);
+
+            }
+
             function loadChat(id, name, photo) {
 
                 currentChat = { id: id, name: name, photo: photo };
 
                 chatHeader.textContent = name || "Chat";
 
+                const seq = ++loadSeq;
+                chatLoading = true;
+
                 fetch("api/messages_list.php?userId=" + encodeURIComponent(id), { credentials: "same-origin" })
                     .then(function (res) { return res.json(); })
                     .then(function (data) {
 
+                        if (seq !== loadSeq) return;   // user already opened another chat
+
                         const msgs = data.success ? data.messages : [];
+
                         messagesEl.innerHTML = "";
+                        renderedIds.clear();
+                        lastMsgId = 0;
 
-                        msgs.forEach(function (msg) {
-
-                            const div = document.createElement("div");
-                            div.className = "message " + (msg.senderId == myId ? "sent" : "received");
-
-                            if (msg.image) {
-                                const img = document.createElement("img");
-                                img.src = msg.image;
-                                div.appendChild(img);
-                            } else {
-                                div.textContent = msg.message;
-                            }
-
-                            messagesEl.appendChild(div);
-
-                        });
+                        msgs.forEach(appendMessage);
 
                         messagesEl.scrollTop = messagesEl.scrollHeight;
 
+                    })
+                    .catch(function () { /* next poll will retry */ })
+                    .then(function () {
+                        if (seq === loadSeq) chatLoading = false;
                     });
 
                 renderChatList(searchInput.value);
 
             }
+
+            // Ask the server only for what is new since lastMsgId (see api/messages_poll.php).
+            function poll() {
+
+                if (pollStopped) return Promise.resolve();
+
+                if (pollBusy || chatLoading) {
+                    pollAgain = true;
+                    return Promise.resolve();
+                }
+
+                pollBusy = true;
+                pollAgain = false;
+
+                const chat = currentChat;
+                const url = "api/messages_poll.php?after_id=" + lastMsgId
+                          + (chat ? "&userId=" + encodeURIComponent(chat.id) : "");
+
+                return fetch(url, { credentials: "same-origin", cache: "no-store" })
+                    .then(function (res) {
+                        if (res.status === 401) { pollStopped = true; throw new Error("logged out"); }
+                        return res.json();
+                    })
+                    .then(function (data) {
+
+                        pollFailures = 0;
+                        if (!data.success) return;
+
+                        let gotNew = false;
+
+                        // ignore the answer if the user switched chats while we were waiting
+                        if (chat && currentChat && currentChat.id == chat.id && String(data.userId) === String(chat.id)) {
+
+                            const nearBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 80;
+                            let ownMessage = false;
+
+                            (data.messages || []).forEach(function (m) {
+                                if (renderedIds.has(Number(m.id))) return;
+                                gotNew = true;
+                                if (m.senderId == myId) ownMessage = true;
+                                appendMessage(m);
+                            });
+
+                            if (gotNew && (nearBottom || ownMessage)) {
+                                messagesEl.scrollTop = messagesEl.scrollHeight;
+                            }
+                        }
+
+                        const incoming = Number(data.latestIncoming || 0);
+                        const incomingChanged = latestIncoming !== null && incoming !== latestIncoming;
+                        latestIncoming = incoming;
+
+                        if (gotNew || incomingChanged) {
+                            lastActivity = Date.now();
+                            return loadContacts().then(function () { renderChatList(searchInput.value); });
+                        }
+
+                    })
+                    .catch(function () { pollFailures++; })
+                    .then(function () {
+                        pollBusy = false;
+                        if (pollAgain) poll();
+                    });
+
+            }
+
+            // 4s while active, slower when nothing is happening, and no requests at all while the tab is hidden.
+            function nextDelay() {
+                // with a live WebSocket the server pushes new messages instantly; polling is only a safety net
+                if (wsLive) return 30000;
+                if (pollFailures > 0) return Math.min(30000, 4000 * Math.pow(2, pollFailures));
+                const idle = Date.now() - lastActivity;
+                if (idle > 5 * 60 * 1000) return 15000;
+                if (idle > 60 * 1000) return 8000;
+                return 4000;
+            }
+
+            function schedulePoll() {
+                clearTimeout(pollTimer);
+                if (pollStopped) return;
+                pollTimer = setTimeout(function () {
+                    if (document.hidden) { schedulePoll(); return; }
+                    poll().then(schedulePoll);
+                }, nextDelay());
+            }
+
+            document.addEventListener("visibilitychange", function () {
+                if (!document.hidden) {
+                    lastActivity = Date.now();
+                    poll();
+                    schedulePoll();
+                }
+            });
+
+            ["keydown", "click", "touchstart"].forEach(function (ev) {
+                document.addEventListener(ev, function () { lastActivity = Date.now(); }, { passive: true });
+            });
 
             function sendMessage() {
 
@@ -937,29 +1073,41 @@ $me = getCurrentUser($conn);
                     return;
                 }
 
-                function post(imageData) {
+                if (file && !/^image\//.test(file.type)) {
+                    alert("Only images can be attached.");
+                    return;
+                }
+                if (file && file.size > 8 * 1024 * 1024) {
+                    alert("Image is too large (max 8 MB).");
+                    return;
+                }
+
+                // The file is uploaded as-is (multipart); the server resizes/compresses it,
+                // saves it under uploads/chat and stores only the path.
+                function post(imageFile) {
                     const formData = new FormData();
                     formData.append("receiverId", currentChat.id);
                     formData.append("message", text);
-                    if (imageData) formData.append("image", imageData);
+                    if (imageFile) formData.append("image", imageFile, imageFile.name || "image");
+                    sendButton.disabled = true;
 
                     fetch("api/messages_send.php", { method: "POST", body: formData, credentials: "same-origin" })
                         .then(function (res) { return res.json(); })
-                        .then(function () {
+                        .then(function (data) {
+                            if (!data.success) {
+                                alert(data.message || "Message could not be sent.");
+                                return;
+                            }
                             messageInput.value = "";
                             fileInput.value = "";
-                            loadChat(currentChat.id, currentChat.name, currentChat.photo);
-                            loadContacts().then(function () { renderChatList(searchInput.value); });
-                        });
+                            lastActivity = Date.now();
+                            poll();   // appends the message we just sent (and anything else new)
+                        })
+                        .catch(function () { alert("Network error - message not sent."); })
+                        .then(function () { sendButton.disabled = false; });
                 }
 
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = function (e) { post(e.target.result); };
-                    reader.readAsDataURL(file);
-                } else {
-                    post(null);
-                }
+                post(file || null);
 
             }
 
@@ -1051,13 +1199,53 @@ $me = getCurrentUser($conn);
 
             }
 
+            // ---- WebSocket: instant delivery when realtime/server.php is running ----
+            // The socket only says "something new"; poll() then fetches exactly the new rows,
+            // so rendering/read-marking logic stays in one place. Without a server we just poll.
+            function connectRealtime() {
+                if (!("WebSocket" in window)) return;
+                fetch("api/ws_token.php", { credentials: "same-origin", cache: "no-store" })
+                    .then(function (res) { return res.json(); })
+                    .then(function (cfg) {
+                        if (!cfg.success || !cfg.enabled) return;   // server not running: stay on polling
+                        ws = new WebSocket(cfg.url + "/?token=" + encodeURIComponent(cfg.token));
+
+                        ws.onmessage = function (ev) {
+                            let data = null;
+                            try { data = JSON.parse(ev.data); } catch (e) { return; }
+                            if (data.type === "hello") {
+                                wsLive = true;
+                                wsRetry = 0;
+                                clearInterval(wsPing);
+                                wsPing = setInterval(function () {
+                                    if (ws && ws.readyState === 1) ws.send('{"type":"ping"}');
+                                }, 25000);
+                                schedulePoll();
+                            } else if (data.type === "message") {
+                                lastActivity = Date.now();
+                                poll();
+                            }
+                        };
+                        ws.onclose = function () {
+                            const wasLive = wsLive;
+                            wsLive = false;
+                            clearInterval(wsPing);
+                            if (wasLive) { poll(); schedulePoll(); }
+                            if (pollStopped) return;
+                            wsRetry++;
+                            setTimeout(connectRealtime, Math.min(60000, 2000 * Math.pow(2, wsRetry)));
+                        };
+                        ws.onerror = function () { /* onclose follows */ };
+                    })
+                    .catch(function () { /* polling continues */ });
+            }
+
             init();
 
-            // Light polling so new messages show up without a manual refresh.
-            pollTimer = setInterval(function () {
-                if (currentChat) loadChat(currentChat.id, currentChat.name, currentChat.photo);
-                loadContacts().then(function () { renderChatList(searchInput.value); });
-            }, 6000);
+            // New messages show up without a refresh: pushed over WebSocket when available,
+            // otherwise only new rows are fetched by polling.
+            schedulePoll();
+            connectRealtime();
 
         });
     </script>
