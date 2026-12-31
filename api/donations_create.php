@@ -6,12 +6,7 @@ if (!isLoggedIn()) { http_response_code(401); exit(json_encode(["success" => fal
 $hospital = trim($_POST['hospital'] ?? '');
 if ($hospital === '') exit(json_encode(["success" => false, "message" => "Hospital name is required."]));
 
-$me = getCurrentUser($conn);
-$userId = $_SESSION['user_id'];
-$bloodGroup = $me['blood_group'];
+$userId = (int)$_SESSION['user_id'];
 
-$stmt = $conn->prepare("INSERT INTO donations (user_id, hospital, blood_group, donation_date, status) VALUES (?,?,?,CURDATE(),'Completed')");
-$stmt->bind_param("iss", $userId, $hospital, $bloodGroup);
-$stmt->execute();
-
-echo json_encode(["success" => true, "id" => $stmt->insert_id]);
+require_once __DIR__ . '/../includes/donation_rules.php';
+echo json_encode(bc_log_donation($conn, $userId, $hospital));
