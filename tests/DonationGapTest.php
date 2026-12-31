@@ -88,4 +88,11 @@ final class DonationGapTest extends BcTestCase
         $this->assertSame(0, (int)$this->scalar("SELECT COUNT(*) FROM donations"));
     }
 
+
+    public function testManualLogRespectsGap(): void
+    {
+        $id = $this->makeUser();
+        $this->assertTrue(bc_log_donation(self::$conn, $id, 'A')['success']);
+        $this->assertFalse(bc_log_donation(self::$conn, $id, 'B')['success']);
+    }
 }
