@@ -13,5 +13,6 @@ if (in_array('home', $want, true))      $out['home']      = bc_home_stats($conn)
 if (in_array('network', $want, true))   $out['network']   = bc_network_stats($conn);
 if (in_array('requests', $want, true))  $out['requests']  = bc_request_stats($conn);
 if (in_array('inventory', $want, true)) $out['inventory'] = bc_inventory($conn);
+if (in_array('emergency', $want, true)) $out['emergency'] = bc_emergency_stats($conn);
 if (in_array('hospitals', $want, true)) $out['hospitals'] = bc_hospital_cards($conn);
 echo json_encode($out);

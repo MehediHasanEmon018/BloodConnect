@@ -12,17 +12,4 @@ $senderId   = $_SESSION['user_id'];
 [$imgOk, $image] = bc_image_from_request('image', 'chat');
 if (!$imgOk) exit(json_encode(["success" => false, "message" => $image]));
 
-if (!$receiverId || ($message === '' && !$image)) {
-    exit(json_encode(["success" => false, "message" => "Message cannot be empty."]));
-}
-
-$stmt = $conn->prepare("INSERT INTO messages (sender_id, receiver_id, message, image) VALUES (?,?,?,?)");
-$stmt->bind_param("iiss", $senderId, $receiverId, $message, $image);
-$stmt->execute();
-
-$id = $stmt->insert_id;
-
-// Real-time: tell both browsers over the WebSocket server (silently does nothing if it isn't running).
-bc_realtime_publish([$receiverId, (int)$senderId], ["type" => "message", "id" => $id, "from" => (int)$senderId, "to" => $receiverId]);
-
-echo json_encode(["success" => true, "id" => $id]);
+echo json_encode(bc_send_message($conn, (int)$senderId, $receiverId, $message, $image ?: null));
