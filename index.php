@@ -1,16 +1,23 @@
 <?php
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/stats.php';
 requireLogin();
 $me = getCurrentUser($conn);
 
-$totalUsers = $conn->query("SELECT COUNT(*) c FROM users")->fetch_assoc()['c'];
-$totalRequests = $conn->query("SELECT COUNT(*) c FROM blood_requests")->fetch_assoc()['c'];
-$totalDonations = $conn->query("SELECT COUNT(*) c FROM donations WHERE status='Completed'")->fetch_assoc()['c'];
-$hospitalCount = $conn->query("SELECT COUNT(*) c FROM hospitals")->fetch_assoc()['c'];
+// live SQL aggregates (refreshed in the browser from api/stats.php)
+$homeStats = bc_home_stats($conn);
+$totalUsers = $homeStats['users'];
+$totalRequests = $homeStats['requests'];
+$totalDonations = $homeStats['donations'];
+$hospitalCount = $homeStats['hospitalCount'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php echo bc_csrf_meta(); ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BloodConnect - Home</title>
@@ -648,7 +655,7 @@ section:nth-of-type(4) div{ background: var(--surface); }
     });
 
     if (logoutBtn) logoutBtn.addEventListener("click", function () {
-        fetch("api/logout.php", { credentials: "same-origin" }).then(function () {
+        fetch("api/logout.php", { method: "POST", credentials: "same-origin" }).then(function () {
             window.location.href = "index.php";
         });
     });
@@ -696,12 +703,13 @@ section:nth-of-type(4) div{ background: var(--surface); }
         }
     }
 
+    const statsEl = document.getElementById("homeStats");
+    let liveStats = statsEl ? JSON.parse(statsEl.textContent) : null;
+
     function loadStats() {
 
-        const statsEl = document.getElementById("homeStats");
-        if (!statsEl) return;
-
-        const stats = JSON.parse(statsEl.textContent);
+        if (!liveStats) return;
+        const stats = liveStats;
         const counters = document.querySelectorAll("section:nth-of-type(4) h3");
 
         // Order matches the markup: Donors, Donations, Requests, Hospitals
@@ -730,9 +738,20 @@ section:nth-of-type(4) div{ background: var(--surface); }
 
     });
 
-    window.addEventListener("focus", function () {
-        loadStats();
-    });
+    // refresh from live SQL aggregates (api/stats.php) when the tab regains focus / every minute
+    function refreshStats() {
+        fetch("api/stats.php?include=home", { credentials: "same-origin", cache: "no-store" })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (!data.success) return;
+                const changed = JSON.stringify(data.home) !== JSON.stringify(liveStats);
+                liveStats = data.home;
+                if (changed) loadStats();
+            })
+            .catch(function () {});
+    }
+    window.addEventListener("focus", refreshStats);
+    setInterval(function () { if (!document.hidden) refreshStats(); }, 60000);
 
 });
 </script>
