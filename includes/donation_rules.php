@@ -132,3 +132,15 @@ function bc_complete_request(mysqli $conn, int $requestId, int $requesterId, int
         return ['success' => false, 'message' => "Could not complete this request. Please try again.", 'status' => 500];
     }
 }
+
+/** Self-reported donation: saved only if the minimum gap has passed. */
+function bc_log_donation(mysqli $conn, int $userId, string $hospital): array {
+    $elig = bc_donor_eligibility($conn, $userId);
+    if (!$elig['eligible']) return ['success' => false, 'message' => $elig['message']];
+
+    $s = $conn->prepare("INSERT INTO donations (user_id, hospital, blood_group, donation_date, status)
+                         SELECT id, ?, blood_group, CURDATE(), 'Completed' FROM users WHERE id = ?");
+    $s->bind_param("si", $hospital, $userId);
+    $s->execute();
+    return ['success' => true, 'id' => $s->insert_id];
+}
