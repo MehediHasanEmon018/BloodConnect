@@ -7,7 +7,7 @@
 // ============================================================================
 require_once __DIR__ . '/uploads.php';
 
-const BC_SCHEMA_VERSION = 2;   // install.lock remembers it; bump when bc_schema() changes
+const BC_SCHEMA_VERSION = 3;   // install.lock remembers it; bump when bc_schema() changes
 
 function bc_schema(): array {
     // Order matters: referenced tables come first.
@@ -167,6 +167,7 @@ function bc_schema(): array {
           'blood_group'   => 'VARCHAR(5) NOT NULL',
           'donation_date' => 'DATE NOT NULL',
           'status'        => "VARCHAR(30) DEFAULT 'Completed'",
+          'verified'      => 'TINYINT(1) NOT NULL DEFAULT 0',   // 1 = confirmed by a requester
           'created_at'    => 'DATETIME DEFAULT CURRENT_TIMESTAMP',
         ],
         'primary' => 'id',
@@ -330,6 +331,10 @@ function bc_migrate(mysqli $conn, callable $note, array $opts = []): array {
                         bc_db_q($conn, "UPDATE users u SET u.available_to_donate = 1
                                         WHERE EXISTS (SELECT 1 FROM posts p WHERE p.user_id = u.id AND p.description = '$marker')");
                         $note('fix', 'Backfilled users.available_to_donate from existing auto-listed donor posts.');
+                    }
+                    if ($table === 'donations' && $col === 'verified') {
+                        bc_db_q($conn, "UPDATE donations SET verified = 1 WHERE request_id IS NOT NULL");
+                        $note('fix', 'Marked existing request donations as verified.');
                     }
                 }
                 $prev = $col;

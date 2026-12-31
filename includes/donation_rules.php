@@ -84,6 +84,10 @@ function bc_complete_request(mysqli $conn, int $requestId, int $requesterId, int
         if ((int)$request['requester_id'] !== $requesterId) { $conn->rollback(); return ['success' => false, 'message' => "Not your request.", 'status' => 403]; }
         if ($request['status'] === 'Completed') { $conn->rollback(); return ['success' => false, 'message' => "This request is already completed."]; }
 
+        // Lock the donor too: two requesters verifying the same donor at the same moment
+        // must not both pass the gap check. Keep this before any non-locking SELECT.
+        bc_lock_donor($conn, $donorId);
+
         // Minimum donation gap: refuse to verify a donation from someone who donated too recently.
         $elig = bc_donor_eligibility($conn, $donorId);
         if (!$elig['eligible']) {
@@ -113,7 +117,8 @@ function bc_complete_request(mysqli $conn, int $requestId, int $requesterId, int
         $updateReq->close();
 
         // This is the single source of truth for "Successful Donations".
-        $ins = $conn->prepare("INSERT INTO donations (user_id, request_id, hospital, blood_group, donation_date, status) VALUES (?,?,?,?,CURDATE(),'Completed')");
+        // verified = 1: confirmed by a requester, so the donor can never delete it (even if the request is removed).
+        $ins = $conn->prepare("INSERT INTO donations (user_id, request_id, hospital, blood_group, donation_date, status, verified) VALUES (?,?,?,?,CURDATE(),'Completed',1)");
         $ins->bind_param("iiss", $donorId, $requestId, $request['hospital'], $request['blood_group']);
         $ins->execute();
         $ins->close();
@@ -133,14 +138,71 @@ function bc_complete_request(mysqli $conn, int $requestId, int $requesterId, int
     }
 }
 
+/** Row lock on the donor, held until the current transaction ends. */
+function bc_lock_donor(mysqli $conn, int $donorId): void {
+    $s = $conn->prepare("SELECT id FROM users WHERE id = ? FOR UPDATE");
+    $s->bind_param("i", $donorId);
+    $s->execute();
+    $s->get_result()->free();
+    $s->close();
+}
+
 /** Self-reported donation: saved only if the minimum gap has passed. */
 function bc_log_donation(mysqli $conn, int $userId, string $hospital): array {
-    $elig = bc_donor_eligibility($conn, $userId);
-    if (!$elig['eligible']) return ['success' => false, 'message' => $elig['message']];
+    $conn->begin_transaction();
+    try {
+        bc_lock_donor($conn, $userId);   // a double click must not log two donations
+        $elig = bc_donor_eligibility($conn, $userId);
+        if (!$elig['eligible']) {
+            $conn->rollback();
+            return ['success' => false, 'message' => $elig['message']];
+        }
 
-    $s = $conn->prepare("INSERT INTO donations (user_id, hospital, blood_group, donation_date, status)
-                         SELECT id, ?, blood_group, CURDATE(), 'Completed' FROM users WHERE id = ?");
-    $s->bind_param("si", $hospital, $userId);
+        $s = $conn->prepare("INSERT INTO donations (user_id, hospital, blood_group, donation_date, status)
+                             SELECT id, ?, blood_group, CURDATE(), 'Completed' FROM users WHERE id = ?");
+        $s->bind_param("si", $hospital, $userId);
+        $s->execute();
+        $id = $s->insert_id;
+        $s->close();
+        $conn->commit();
+        return ['success' => true, 'id' => $id];
+    } catch (Throwable $e) {
+        $conn->rollback();
+        error_log('[BloodConnect] log donation failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => "Could not save the donation. Please try again."];
+    }
+}
+
+/** Only self-reported rows can be deleted; verified donations stay (they drive the gap). */
+function bc_delete_donation(mysqli $conn, int $donationId, int $userId): bool {
+    $s = $conn->prepare("DELETE FROM donations WHERE id = ? AND user_id = ? AND request_id IS NULL AND verified = 0");
+    $s->bind_param("ii", $donationId, $userId);
     $s->execute();
-    return ['success' => true, 'id' => $s->insert_id];
+    return $s->affected_rows > 0;
+}
+
+/** Offer to donate. A donor still inside the minimum gap is told so straight away. */
+function bc_offer_donation(mysqli $conn, int $requestId, int $donorId): array {
+    $req = $conn->prepare("SELECT requester_id, status FROM blood_requests WHERE id = ?");
+    $req->bind_param("i", $requestId);
+    $req->execute();
+    $row = $req->get_result()->fetch_assoc();
+    $req->close();
+
+    if (!$row) return ['success' => false, 'message' => "Request not found."];
+    if ((int)$row['requester_id'] === $donorId) return ['success' => false, 'message' => "You cannot offer on your own request."];
+    if ($row['status'] === 'Completed') return ['success' => false, 'message' => "This request is no longer open."];
+
+    $elig = bc_donor_eligibility($conn, $donorId);
+    if (!$elig['eligible']) {
+        return ['success' => false, 'message' => "You donated recently. You can offer again from "
+              . (new DateTimeImmutable($elig['next_eligible']))->format('d M Y') . "."];
+    }
+
+    $s = $conn->prepare("INSERT INTO request_responses (request_id, donor_id, status) VALUES (?,?,'Pending')
+                         ON DUPLICATE KEY UPDATE status='Pending'");
+    $s->bind_param("ii", $requestId, $donorId);
+    $s->execute();
+    $s->close();
+    return ['success' => true];
 }

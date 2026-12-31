@@ -42,6 +42,17 @@ function bc_network_stats(mysqli $conn): array {
     ];
 }
 
+/** Summary boxes on emergency-requests.php (counted in SQL, not from the capped post list). */
+function bc_emergency_stats(mysqli $conn): array {
+    $one = fn(string $sql): int => (int)$conn->query($sql)->fetch_row()[0];
+    return [
+        'active'    => $one("SELECT COUNT(*) FROM posts WHERE emergency = 1"),
+        'donors'    => $one("SELECT COUNT(*) FROM users"),
+        'posts'     => $one("SELECT COUNT(*) FROM posts"),
+        'completed' => $one("SELECT COUNT(*) FROM blood_requests WHERE status = 'Completed'"),
+    ];
+}
+
 /** The four headline numbers on index.php / home.php. */
 function bc_home_stats(mysqli $conn): array {
     $one = function (string $sql) use ($conn): int {
