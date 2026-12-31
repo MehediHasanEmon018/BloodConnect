@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Run:  vendor/bin/phpunit        (after `composer install`)
+  The tests create and DROP their own database `bloodconnect_test` (never your real one).
+  Override the connection with env vars: BC_DB_HOST, BC_DB_USER, BC_DB_PASS, BC_TEST_DB_NAME.
+-->
+<phpunit bootstrap="tests/bootstrap.php" colors="true" cacheResult="false">
+    <testsuites>
+        <testsuite name="BloodConnect">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
