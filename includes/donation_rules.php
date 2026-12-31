@@ -191,7 +191,7 @@ function bc_offer_donation(mysqli $conn, int $requestId, int $donorId): array {
 
     if (!$row) return ['success' => false, 'message' => "Request not found."];
     if ((int)$row['requester_id'] === $donorId) return ['success' => false, 'message' => "You cannot offer on your own request."];
-    if ($row['status'] === 'Completed') return ['success' => false, 'message' => "This request is no longer open."];
+    if ($row['status'] !== 'Pending') return ['success' => false, 'message' => "This request is no longer open."];
 
     $elig = bc_donor_eligibility($conn, $donorId);
     if (!$elig['eligible']) {
