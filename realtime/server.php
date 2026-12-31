@@ -18,7 +18,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('BC_INSTALLING', true);                 // no automatic DB connection: not needed here
 require_once dirname(__DIR__) . '/config/db.php';
 require_once dirname(__DIR__) . '/config/app.php';
-require_once dirname(__DIR__) . '/includes/security.php';
+require_once dirname(__DIR__) . '/includes/realtime.php';
 
 $autoload = getenv('BC_VENDOR_AUTOLOAD') ?: dirname(__DIR__) . '/vendor/autoload.php';
 if (!is_file($autoload)) {
@@ -98,17 +98,6 @@ final class BloodConnectChatHub implements MessageComponentInterface
     public function count(): int { return count($this->users); }
 
     public static function log(string $m): void { echo '[' . date('H:i:s') . "] $m\n"; }
-}
-
-/** Validate one line from the internal channel (see bc_realtime_frame()). */
-function bc_realtime_parse_frame(string $line): ?array
-{
-    $outer = json_decode($line, true);
-    if (!is_array($outer) || !isset($outer['body'], $outer['sig'])) return null;
-    if (!hash_equals(hash_hmac('sha256', (string)$outer['body'], bc_app_secret()), (string)$outer['sig'])) return null;
-    $inner = json_decode((string)$outer['body'], true);
-    if (!is_array($inner) || abs(time() - (int)($inner['ts'] ?? 0)) > 60) return null;   // no replays of old frames
-    return $inner;
 }
 
 $hub  = new BloodConnectChatHub();
