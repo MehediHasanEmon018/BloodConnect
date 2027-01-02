@@ -222,15 +222,22 @@ function bc_migrate_legacy_images(mysqli $conn, callable $note, float $deadline)
     ];
     $left = 0;
     foreach ($targets as [$table, $col, $kind, $fallback]) {
-        $moved = 0; $bad = 0;
+        $moved = 0; $bad = 0; $kept = 0; $why = ''; $lastId = 0;
         while (microtime(true) < $deadline) {
-            $rows = $conn->query("SELECT id, `$col` AS v FROM `$table` WHERE `$col` LIKE 'data:%' LIMIT 25");
+            $rows = $conn->query("SELECT id, `$col` AS v FROM `$table` WHERE `$col` LIKE 'data:%' AND id > $lastId ORDER BY id LIMIT 25");
             if (!$rows || $rows->num_rows === 0) break;
             while ($r = $rows->fetch_assoc()) {
+                $lastId = (int)$r['id'];
                 $raw = bc_decode_data_url($r['v']);
-                [$ok, $res] = $raw === null ? [false, 'bad data'] : bc_store_image($raw, $kind);
-                $new = $ok ? $res : $fallback;
-                if (!$ok) $bad++; else $moved++;
+                if ($raw === null || !@getimagesizefromstring($raw)) {
+                    $new = $fallback; $bad++;               // not an image at all
+                } else {
+                    [$ok, $res] = bc_store_image($raw, $kind);
+                    // a real image that could not be saved (folder not writable, no GD, too large)
+                    // stays in the database: never throw away the only copy
+                    if (!$ok) { $kept++; $why = $res; continue; }
+                    $new = $res; $moved++;
+                }
                 $u = $conn->prepare("UPDATE `$table` SET `$col` = ? WHERE id = ?");
                 $u->bind_param('si', $new, $r['id']);
                 $u->execute();
@@ -240,6 +247,7 @@ function bc_migrate_legacy_images(mysqli $conn, callable $note, float $deadline)
         }
         if ($moved) $note('fix', "Moved $moved base64 image(s) from `$table`.`$col` to files.");
         if ($bad)   $note('warn', "$bad unreadable base64 value(s) in `$table`.`$col` were cleared.");
+        if ($kept)  $note('warn', "$kept image(s) in `$table`.`$col` could not be saved and were left in the database: $why");
         $c = $conn->query("SELECT COUNT(*) FROM `$table` WHERE `$col` LIKE 'data:%'");
         $remaining = $c ? (int)$c->fetch_row()[0] : 0;
         if ($remaining) $note('warn', "$remaining base64 image(s) still in `$table`.`$col` - run install.php again to continue.");
