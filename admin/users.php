@@ -9,6 +9,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'save') {
         $res = bc_admin_user_save($conn, $_POST, $id, $ADMIN_ID);
+        // an admin who changed their own password stays signed in on this device
+        if ($res[0] && (int)$res[1] === $ADMIN_ID) bc_session_bind($conn, $ADMIN_ID);
         if ($res[0]) admin_finish([true, ''], 'users.php?edit=' . $res[1], $id ? 'User updated.' : 'User created.');
         admin_flash($res[1], 'err');
         $_SESSION['admin_form'] = $_POST;                 // keep what was typed
