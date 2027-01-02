@@ -12,4 +12,6 @@ $senderId   = $_SESSION['user_id'];
 [$imgOk, $image] = bc_image_from_request('image', 'chat');
 if (!$imgOk) exit(json_encode(["success" => false, "message" => $image]));
 
-echo json_encode(bc_send_message($conn, (int)$senderId, $receiverId, $message, $image ?: null));
+$result = bc_send_message($conn, (int)$senderId, $receiverId, $message, $image ?: null);
+if (!$result['success']) bc_delete_upload($image);   // refused message: remove its attachment
+echo json_encode($result);
