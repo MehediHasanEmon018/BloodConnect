@@ -1,6 +1,40 @@
 <?php
 require __DIR__ . '/_layout.php';
 
+/** Keep the auto-created donor listing in step with "Available to donate" (as api/toggle_donor.php does). */
+function admin_sync_donor_post(mysqli $conn, int $userId): void {
+    $s = $conn->prepare("SELECT blood_group, phone, division, district, available_to_donate FROM users WHERE id = ?");
+    $s->bind_param("i", $userId);
+    $s->execute();
+    $u = $s->get_result()->fetch_assoc();
+    if (!$u) return;
+
+    $marker = "Available to donate blood. (auto-listed from profile)";
+    $location = trim($u['division'] . ($u['division'] && $u['district'] ? ', ' : '') . $u['district']);
+
+    $e = $conn->prepare("SELECT id FROM posts WHERE user_id = ? AND description = ? LIMIT 1");
+    $e->bind_param("is", $userId, $marker);
+    $e->execute();
+    $post = $e->get_result()->fetch_assoc();
+
+    if (!$u['available_to_donate']) {
+        if ($post) {
+            $d = $conn->prepare("DELETE FROM posts WHERE id = ?");
+            $d->bind_param("i", $post['id']);
+            $d->execute();
+        }
+    } elseif ($post) {
+        $p = $conn->prepare("UPDATE posts SET blood_group=?, location=?, contact=? WHERE id=?");
+        $p->bind_param("sssi", $u['blood_group'], $location, $u['phone'], $post['id']);
+        $p->execute();
+    } else {
+        $p = $conn->prepare("INSERT INTO posts (user_id, post_type, blood_group, hospital, location, contact, urgency, description, emergency)
+                             VALUES (?, 'Blood Available', ?, '', ?, ?, 'Normal', ?, 0)");
+        $p->bind_param("issss", $userId, $u['blood_group'], $location, $u['phone'], $marker);
+        $p->execute();
+    }
+}
+
 // ---------------- actions (POST only; CSRF checked in includes/auth.php) ----------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
@@ -9,11 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'save') {
         $res = bc_admin_user_save($conn, $_POST, $id, $ADMIN_ID);
-        // an admin who changed their own password stays signed in on this device
-        if ($res[0] && (int)$res[1] === $ADMIN_ID) bc_session_bind($conn, $ADMIN_ID);
+        if ($res[0]) admin_sync_donor_post($conn, (int)$res[1]);
         if ($res[0]) admin_finish([true, ''], 'users.php?edit=' . $res[1], $id ? 'User updated.' : 'User created.');
         admin_flash($res[1], 'err');
         $_SESSION['admin_form'] = $_POST;                 // keep what was typed
+        unset($_SESSION['admin_form']['password']);       // never keep the password
         admin_redirect('users.php?' . ($id ? 'edit=' . $id : 'new=1'));
     }
     if ($action === 'delete' && $id) admin_finish(bc_admin_user_delete($conn, $id, $ADMIN_ID), $back);
