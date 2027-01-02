@@ -46,13 +46,6 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     exit(json_encode(["success" => false, "message" => "Invalid email address."]));
 }
 
-// Images (file upload or base64 data URL): resized, saved under uploads/, only the path is stored.
-// Any other value (e.g. the current photo URL sent back unchanged) means "no new image".
-[$okP, $profileImage] = bc_image_from_request('profileImage', 'avatars');
-if (!$okP) exit(json_encode(["success" => false, "message" => "Profile photo: " . $profileImage]));
-[$okC, $coverImage] = bc_image_from_request('coverImage', 'covers');
-if (!$okC) exit(json_encode(["success" => false, "message" => "Cover image: " . $coverImage]));
-
 $old = $conn->prepare("SELECT photo, cover_image FROM users WHERE id = ?");
 $old->bind_param("i", $userId);
 $old->execute();
@@ -65,6 +58,16 @@ $stmt->bind_param("si", $email, $userId);
 $stmt->execute();
 if ($stmt->get_result()->num_rows > 0) {
     exit(json_encode(["success" => false, "message" => "That email is already in use by another account."]));
+}
+
+// Images (file upload or base64 data URL): resized, saved under uploads/, only the path is stored.
+// Any other value (e.g. the current photo URL sent back unchanged) means "no new image".
+[$okP, $profileImage] = bc_image_from_request('profileImage', 'avatars');
+if (!$okP) exit(json_encode(["success" => false, "message" => "Profile photo: " . $profileImage]));
+[$okC, $coverImage] = bc_image_from_request('coverImage', 'covers');
+if (!$okC) {
+    bc_delete_upload($profileImage);   // do not leave the new avatar behind
+    exit(json_encode(["success" => false, "message" => "Cover image: " . $coverImage]));
 }
 
 $sql = "UPDATE users SET name=?, email=?, phone=?, blood_group=?, dob=?, gender=?, division=?, district=?,
@@ -91,7 +94,14 @@ $params[] = $userId;
 $stmt = $conn->prepare($sql);
 $stmt->bind_param($types, ...$params);
 
-if (!$stmt->execute()) {
+try {
+    $saved = $stmt->execute();
+} catch (mysqli_sql_exception $e) {
+    $saved = false;               // still remove the new files below
+}
+if (!$saved) {
+    bc_delete_upload($profileImage);
+    bc_delete_upload($coverImage);
     http_response_code(500);
     exit(json_encode(["success" => false, "message" => "Update failed: " . $conn->error]));
 }
