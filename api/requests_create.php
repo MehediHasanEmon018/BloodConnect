@@ -43,6 +43,17 @@ if (!$patientName || !$bloodGroup || !$units || !$hospitalName || !$location || 
     exit(json_encode(["success" => false, "message" => "Please fill in all required fields, including a hospital."]));
 }
 
+// same limits as the admin panel
+if (!in_array($bloodGroup, ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'], true)) {
+    exit(json_encode(["success" => false, "message" => "Choose a valid blood group."]));
+}
+if ($units < 1 || $units > 20) {
+    exit(json_encode(["success" => false, "message" => "Units must be between 1 and 20."]));
+}
+if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $d) || !checkdate((int)$d[2], (int)$d[3], (int)$d[1])) {
+    exit(json_encode(["success" => false, "message" => "Enter a valid date."]));
+}
+
 $userId = $_SESSION['user_id'];
 $stmt = $conn->prepare("INSERT INTO blood_requests (requester_id, type, patient_name, blood_group, units, hospital, hospital_id, location, phone, urgency, needed_date, notes, status) VALUES (?,'Blood Request',?,?,?,?,?,?,?,?,?,?,'Pending')");
 $stmt->bind_param("issisisssss", $userId, $patientName, $bloodGroup, $units, $hospitalName, $hospitalIdVal, $location, $phone, $urgency, $date, $notes);
