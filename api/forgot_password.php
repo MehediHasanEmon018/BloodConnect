@@ -13,6 +13,12 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     exit(json_encode(["success" => false, "message" => "Please enter a valid email address."]));
 }
 
+// Rate limit (same for existing and unknown e-mails, so it reveals nothing).
+bc_rate_limit_or_die($conn, [
+    [bc_rate_key('forgot-ip', bc_client_ip()), 10, 3600],
+    [bc_rate_key('forgot-email', $email),       5, 3600],
+], 'password reset requests');
+
 // Same answer whether or not the account exists, so emails can't be enumerated.
 $generic = "If an account exists for that email, a reset link has been sent. "
          . "Please check your inbox (and Spam folder). The link is valid for " . PASSWORD_RESET_MINUTES . " minutes.";
