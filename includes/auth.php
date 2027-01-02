@@ -5,6 +5,9 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/uploads.php';
 
+// log out sessions that were opened before the last password change
+bc_session_check($conn);
+
 // CSRF: every state-changing request (POST/PUT/PATCH/DELETE) must carry the session token
 // (sent automatically by assets/js/security.js, or the hidden field in admin forms).
 if (PHP_SAPI !== 'cli') bc_csrf_enforce();
