@@ -1,5 +1,6 @@
 <?php
 // Thin PHPMailer wrapper. PHPMailer is bundled in includes/PHPMailer (no Composer needed).
+require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/mail.php';
 require_once __DIR__ . '/PHPMailer/Exception.php';
 require_once __DIR__ . '/PHPMailer/PHPMailer.php';
@@ -10,11 +11,17 @@ use PHPMailer\PHPMailer\Exception as MailException;
 
 /** Base URL of the project root (works when called from a script inside /api). */
 function bc_base_url(): string {
-    if (MAIL_APP_URL !== '') return rtrim(MAIL_APP_URL, '/');
+    $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
+    $name = preg_replace('/:\d+$/', '', $host);
+    // never trust the Host header blindly: a forged one would send the token to an attacker
+    $local = in_array($name, ['localhost', '127.0.0.1', '[::1]'], true)
+          && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+    $trusted = in_array($name, array_map('trim', explode(',', strtolower(BC_TRUSTED_HOSTS))), true);
+    if (!$local && !$trusted && MAIL_APP_URL !== '') return rtrim(MAIL_APP_URL, '/');
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
           || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     $dir = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? ''))), '/');
-    return ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir;
+    return ($https ? 'https' : 'http') . '://' . ($host ?: 'localhost') . $dir;
 }
 
 /** @return array{0:bool,1:string} [sent?, error message] */
