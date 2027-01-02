@@ -22,7 +22,22 @@ $buckets = [
     [bc_rate_key('login-ip', $ip),             30, 900],
     [bc_rate_key('login-acct', $email),        50, 3600],
 ];
-bc_rate_check_or_die($conn, $buckets, 'failed login attempts');
+// Count the attempt BEFORE checking the password, so parallel requests cannot slip past
+// the limit. A refused or successful attempt is given back: only failures stay counted.
+$release = function () use ($conn, $buckets) {
+    $s = $conn->prepare("UPDATE rate_limits SET hits = hits - 1 WHERE bucket = ? AND hits > 0");
+    foreach ($buckets as [$b]) { $s->bind_param('s', $b); $s->execute(); }
+    $s->close();
+};
+$retry = 0;
+foreach ($buckets as [$b, $limit, $window]) {
+    $r = bc_rate_hit($conn, $b, $limit, $window);
+    if (!$r['allowed']) $retry = max($retry, $r['retry_after']);
+}
+if ($retry > 0) {
+    $release();
+    bc_rate_deny($retry, 'failed login attempts');
+}
 
 $stmt = $conn->prepare("SELECT id, password_hash FROM users WHERE email = ?");
 $stmt->bind_param("s", $email);
@@ -32,10 +47,10 @@ $user = $result->fetch_assoc();
 $stmt->close();
 
 if (!$user || !password_verify($password, $user['password_hash'])) {
-    foreach ($buckets as [$b, $limit, $window]) bc_rate_hit($conn, $b, $limit, $window);
     exit(json_encode(["success" => false, "message" => "Incorrect email or password."]));
 }
 
+$release();
 bc_rate_clear($conn, $buckets[0][0]);
 session_regenerate_id(true);
 $_SESSION['user_id'] = $user['id'];
