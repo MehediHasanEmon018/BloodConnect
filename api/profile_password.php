@@ -28,4 +28,8 @@ $stmt = $conn->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
 $stmt->bind_param("si", $hash, $userId);
 $stmt->execute();
 
+// keep this session signed in; every other session of this account is logged out
+session_regenerate_id(true);
+bc_session_bind($conn, (int)$userId);
+
 echo json_encode(["success" => true]);
