@@ -18,6 +18,11 @@ if (!function_exists('bc_env')) {
 // After that, admins can promote other users from admin/users.php.
 define('BC_ADMIN_EMAILS', bc_env('BC_ADMIN_EMAILS', 'shasanmu59@gmail.com'));
 
+// ---------------------------------------------------------------- password reset link
+// Domains the site is served from. A reset link uses the domain the user is on only if
+// it is listed here (or is localhost on your own PC); otherwise MAIL_APP_URL is used.
+define('BC_TRUSTED_HOSTS', bc_env('BC_TRUSTED_HOSTS', 'blooodconnect.rf.gd,bloodconnectbd.42web.io'));
+
 // ---------------------------------------------------------------- uploads
 // Profile photos, cover images, post images and chat attachments are saved here
 // (only the relative path goes into the database) and streamed by media.php.
