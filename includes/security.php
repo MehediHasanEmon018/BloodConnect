@@ -50,6 +50,37 @@ function bc_verify_token(string $token, ?string $secret = null): ?array {
     return $data;
 }
 
+// ============================================================ session <-> password binding
+// Every login session remembers a fingerprint of the password hash it was created with.
+// When the password changes (reset, settings, admin), older sessions stop matching.
+
+function bc_password_signature(string $passwordHash): string {
+    return hash('sha256', 'pw|' . $passwordHash);
+}
+
+/** Record the current password fingerprint in this session. */
+function bc_session_bind(mysqli $conn, int $userId): void {
+    $s = $conn->prepare("SELECT password_hash FROM users WHERE id = ?");
+    $s->bind_param("i", $userId);
+    $s->execute();
+    $hash = (string)($s->get_result()->fetch_row()[0] ?? '');
+    $s->close();
+    $_SESSION['pw_sig'] = bc_password_signature($hash);
+}
+
+/** Log this session out if the password changed since login (or the account is gone). */
+function bc_session_check(mysqli $conn): void {
+    if (!isset($_SESSION['user_id'])) return;
+    $uid = (int)$_SESSION['user_id'];
+    $s = $conn->prepare("SELECT password_hash FROM users WHERE id = ?");
+    $s->bind_param("i", $uid);
+    $s->execute();
+    $row = $s->get_result()->fetch_row();
+    $s->close();
+    if ($row && hash_equals(bc_password_signature($row[0]), (string)($_SESSION['pw_sig'] ?? ''))) return;
+    unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['pw_sig']);
+}
+
 // ============================================================ CSRF
 // One random token per session. Every state-changing request (POST/PUT/PATCH/DELETE)
 // must echo it back, either as the X-CSRF-Token header (added automatically to every
