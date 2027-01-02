@@ -53,7 +53,10 @@ $stmt->bind_param("ssssssssss", $name, $email, $phone, $hash, $bloodGroup, $gend
 
 if ($stmt->execute()) {
     bc_rate_hit($conn, bc_rate_key('register-ok', $ip), 5, 86400);
-    $_SESSION['user_id'] = $stmt->insert_id;
+    $newId = (int)$stmt->insert_id;
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = $newId;
+    bc_session_bind($conn, $newId);
     echo json_encode(["success" => true, "message" => "Account created successfully."]);
 } else {
     http_response_code(500);
