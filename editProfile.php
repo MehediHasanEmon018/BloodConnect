@@ -1763,6 +1763,13 @@ footer p{
 
 </div>
 
+<?php
+// live count of this user's donations (same numbers as the profile and settings pages)
+$dq = $conn->prepare("SELECT COUNT(*) FROM donations WHERE user_id = ?");
+$dq->bind_param("i", $_SESSION['user_id']);
+$dq->execute();
+$myDonations = (int)$dq->get_result()->fetch_row()[0];
+?>
 <script type="application/json" id="userData">
 <?php echo json_encode([
     "fullName" => $me['name'], "email" => $me['email'], "phone" => $me['phone'],
@@ -1778,7 +1785,7 @@ footer p{
     "showPhone" => (bool)$me['show_phone'], "showLocation" => (bool)$me['show_location'],
     "availableToDonate" => (bool)($me['available_to_donate'] ?? false),
     "memberSince" => date("F Y", strtotime($me['created_at'])), "reliability" => $me['reliability'],
-    "totalDonations" => "0", "livesSaved" => "0"
+    "totalDonations" => (string)$myDonations, "livesSaved" => (string)($myDonations * 3)
 ]); ?>
 </script>
 

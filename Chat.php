@@ -918,8 +918,9 @@ $me = getCurrentUser($conn);
                     const img = document.createElement("img");
                     img.src = msg.image;
                     div.appendChild(img);
-                } else {
-                    div.textContent = msg.message;
+                }
+                if (msg.message) {
+                    div.appendChild(document.createTextNode(msg.message));   // caption sent with a photo, or plain text
                 }
 
                 messagesEl.appendChild(div);
@@ -1059,6 +1060,8 @@ $me = getCurrentUser($conn);
             });
 
             function sendMessage() {
+
+                if (sendButton.disabled) return;   // a send is already running (Enter pressed twice)
 
                 if (!currentChat) {
                     alert("Please select or start a conversation first.");
