@@ -38,7 +38,7 @@ function bc_network_stats(mysqli $conn): array {
         'completed_requests'   => $one("SELECT COUNT(*) FROM blood_requests WHERE status = 'Completed'"),
         'registered_donors'    => $one("SELECT COUNT(*) FROM users"),
         'available_donors'     => $one("SELECT COUNT(*) FROM users WHERE available_to_donate = 1"),
-        'successful_donations' => $one("SELECT COUNT(*) FROM donations WHERE status = 'Completed'"),
+        'successful_donations' => $one("SELECT COUNT(*) FROM donations WHERE status = 'Completed' AND verified = 1"),
     ];
 }
 
@@ -62,7 +62,7 @@ function bc_home_stats(mysqli $conn): array {
     return [
         'users'         => $one("SELECT COUNT(*) FROM users"),
         'requests'      => $one("SELECT COUNT(*) FROM blood_requests"),
-        'donations'     => $one("SELECT COUNT(*) FROM donations WHERE status = 'Completed'"),
+        'donations'     => $one("SELECT COUNT(*) FROM donations WHERE status = 'Completed' AND verified = 1"),
         'hospitalCount' => $one("SELECT COUNT(*) FROM hospitals"),
     ];
 }
@@ -135,7 +135,7 @@ function bc_hospital_cards(mysqli $conn): array {
             (SELECT COUNT(*) FROM blood_requests br
               WHERE br.status <> 'Completed' AND (br.hospital_id = h.id OR (br.hospital_id IS NULL AND br.hospital = h.name))) AS active_requests,
             (SELECT COUNT(*) FROM donations d LEFT JOIN blood_requests br ON br.id = d.request_id
-              WHERE d.status = 'Completed' AND (br.hospital_id = h.id OR d.hospital = h.name)) AS donations
+              WHERE d.status = 'Completed' AND d.verified = 1 AND (br.hospital_id = h.id OR d.hospital = h.name)) AS donations
          FROM hospitals h ORDER BY h.name ASC"
     );
     $out = [];
