@@ -56,6 +56,12 @@ final class StatsTest extends BcTestCase
         $this->assertSame(1, $net['available_donors']);
         $this->assertSame((int)$this->scalar("SELECT COUNT(*) FROM hospitals"), $net['hospitals']);
 
+        // a self-reported donation must not raise the public "successful / verified" numbers
+        $this->assertTrue(bc_log_donation(self::$conn, $this->makeUser(), $name)['success']);
+        $card = array_values(array_filter(bc_hospital_cards(self::$conn), fn($c) => $c['id'] === $hid))[0];
+        $this->assertSame(1, $card['donations']);
+        $this->assertSame(1, bc_network_stats(self::$conn)['successful_donations']);
+
         $home = bc_home_stats(self::$conn);
         $this->assertSame(2, $home['requests']);
         $this->assertSame(1, $home['donations']);

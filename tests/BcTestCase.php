@@ -59,9 +59,10 @@ abstract class BcTestCase extends TestCase
 
     protected function addDonation(int $userId, int $daysAgo, ?int $requestId = null): void
     {
-        $s = self::$conn->prepare("INSERT INTO donations (user_id, request_id, hospital, blood_group, donation_date, status)
-                                   VALUES (?, ?, 'H', 'A+', CURDATE() - INTERVAL ? DAY, 'Completed')");
-        $s->bind_param('iii', $userId, $requestId, $daysAgo);
+        $s = self::$conn->prepare("INSERT INTO donations (user_id, request_id, hospital, blood_group, donation_date, status, verified)
+                                   VALUES (?, ?, 'H', 'A+', CURDATE() - INTERVAL ? DAY, 'Completed', ?)");
+        $verified = $requestId === null ? 0 : 1;   // confirmed by a requester
+        $s->bind_param('iiii', $userId, $requestId, $daysAgo, $verified);
         $s->execute();
     }
 
