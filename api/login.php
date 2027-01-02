@@ -39,4 +39,5 @@ if (!$user || !password_verify($password, $user['password_hash'])) {
 bc_rate_clear($conn, $buckets[0][0]);
 session_regenerate_id(true);
 $_SESSION['user_id'] = $user['id'];
+bc_session_bind($conn, (int)$user['id']);
 echo json_encode(["success" => true, "message" => "Login successful."]);
